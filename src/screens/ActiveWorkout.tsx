@@ -82,7 +82,7 @@ function RestBar() {
           transition={spring}
           style={{ marginBottom: 'var(--sab)' }}
         >
-          <div className="flex items-center gap-3 cut bg-card2/95 p-3 shadow-2xl ring-1 ring-line backdrop-blur-xl">
+          <div className="flex items-center gap-3 cut bg-card2 p-3 shadow-2xl ring-1 ring-line">
             <div className="relative h-14 w-14">
               <svg viewBox="0 0 56 56" className="h-14 w-14 -rotate-90">
                 <circle cx="28" cy="28" r={R} fill="none" className="stroke-accent/20" strokeWidth="5" />

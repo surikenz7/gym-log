@@ -14,13 +14,10 @@ export function Portal({ children }: { children: ReactNode }) {
 
 /** Scrollable page with a fade/slide-in. `pushed` pages slide in from the right. */
 export function Page({ children, pushed, className = '' }: { children: ReactNode; pushed?: boolean; className?: string }) {
+  // pushed pages slide in with the route transition (App.tsx); tab pages just settle in once
+  if (pushed) return <div className={`scroll-area h-full ${className}`}>{children}</div>;
   return (
-    <motion.div
-      className={`scroll-area h-full ${className}`}
-      initial={{ opacity: 0, x: pushed ? 40 : 0, y: pushed ? 0 : 8 }}
-      animate={{ opacity: 1, x: 0, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-    >
+    <motion.div className={`scroll-area h-full ${className}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}>
       {children}
     </motion.div>
   );
@@ -41,8 +38,8 @@ export function Header({
 }) {
   const nav = useNavigate();
   return (
-    <div className="sticky top-0 z-20 bg-bg/85 backdrop-blur-xl pt-safe">
-      <div className="pointer-events-none absolute inset-x-0 top-full h-8 bg-gradient-to-b from-bg/85 to-transparent" />
+    <div className="sticky top-0 z-20 bg-bg/95 pt-safe">
+      <div className="pointer-events-none absolute inset-x-0 top-full h-8 bg-gradient-to-b from-bg/95 to-transparent" />
       <div className="flex h-14 items-center gap-2 px-3">
         <div className="flex min-w-[64px] items-center">
           {back ? (

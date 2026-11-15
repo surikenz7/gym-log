@@ -1,10 +1,10 @@
-import { addDays, format, parse, subMonths } from 'date-fns';
+import { addDays, addMonths, format, parse, startOfMonth, subMonths } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronRight, Info, MessageCircle, Scale, Shuffle, Swords, UserPlus, X } from 'lucide-react';
+import { Check, ChevronRight, Info, MessageCircle, Scale, Shuffle, Swords, UserPlus, X, Zap } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAccount } from '../cloud/account';
-import type { PublicProfile, Quest } from '../cloud/social';
+import type { Duel, PublicProfile, Quest } from '../cloud/social';
 import { useBadges, useSocial } from '../cloud/socialStore';
 import { RankBadge, TierName } from '../components/RankBadge';
 import { Avatar } from '../components/WorkoutFeed';
@@ -12,6 +12,9 @@ import { Header, Page, Sheet } from '../components/ui';
 import { t } from '../i18n';
 import {
   daysLeft,
+  DUEL_KINDS,
+  duelOutcome,
+  duelScores,
   fairness,
   leagueSummary,
   monthId,
@@ -28,6 +31,7 @@ import {
   weeklyChallenges,
   weekStart,
   type Challenge,
+  type DuelKind,
   type QuestKind,
   type QuestOption,
   type QuestWeek,
@@ -38,7 +42,9 @@ import { useAllWorkouts } from '../lib/hooks';
 import { fanfare } from '../lib/sound';
 import { prCounts } from '../lib/stats';
 import { compact, fmtDurationLong, kgTo } from '../lib/units';
-import { useLatestBodyweight, useRanks } from '../lib/useProgress';
+import { useJourney, useLatestBodyweight, useRanks } from '../lib/useProgress';
+import { levelFromXp, xpBetween, XP_REWARD } from '../lib/progress';
+import { LevelBadge } from '../components/LevelBadge';
 import { tierOf } from '../lib/ranks';
 import { confirmDialog, toast } from '../state/dialog';
 import { useSettings } from '../state/settings';
@@ -117,6 +123,15 @@ export function challengeText(c: Challenge, s: Settings) {
 export const ICON: Record<Challenge["kind"], string> = { sessions: '🏋️', volume: '🧱', sets: '🔁', weekend: '☀️', pr: '⚡', legs: '🦵', minutes: '⏱️', exercises: '🎯', weeks: '📅' };
 const shown = (c: Challenge, s: Settings) => (c.kind === 'volume' ? `${vol(Math.min(c.value, c.target), s)} / ${vol(c.target, s)}` : `${Math.min(c.value, c.target)} / ${c.target}`);
 
+/** Small "+100 XP" pill. */
+export function XpChip({ xp, done, className = '' }: { xp: number; done?: boolean; className?: string }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-display text-[10px] font-bold leading-none ${done ? 'bg-done/20 text-done' : 'bg-accent/15 text-accent'} ${className}`}>
+      {done ? <Check size={10} strokeWidth={3.5} /> : <Zap size={10} fill="currentColor" />}+{xp} XP
+    </span>
+  );
+}
+
 function Bar({ value, target, color = 'grad' }: { value: number; target: number; color?: string }) {
   return (
     <div className="h-2 overflow-hidden rounded-full bg-white/10">
@@ -133,7 +148,10 @@ function ChallengeRow({ c, s, i }: { c: Challenge; s: Settings; i: number }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className={`truncate text-[15px] font-semibold ${done ? 'text-muted line-through' : ''}`}>{challengeText(c, s)}</span>
-          <span className="shrink-0 font-display text-xs font-semibold text-muted">{shown(c, s)}</span>
+          <XpChip xp={XP_REWARD.challenge} done={done} />
+        </div>
+        <div className="mt-0.5 text-right font-display text-[11px] font-semibold text-muted">
+          {shown(c, s)}
         </div>
         <div className="mt-1.5">
           <Bar value={c.value} target={c.target} />
@@ -167,6 +185,7 @@ function WeeklyChallenges({ list, s }: { list: Challenge[]; s: Settings }) {
       </div>
       <div className={`mt-4 rounded-xl px-3 py-2 text-center text-sm font-semibold ${done === list.length ? 'grad' : 'bg-card2 text-muted'}`}>
         {done === list.length ? t('All done this week — beast! 🔥') : t('{done} of {n} done', { done, n: list.length })}
+        <span className="ml-1.5 opacity-80">· {done === list.length ? t('bonus earned') : t('all 3:')} +{XP_REWARD.allChallenges} XP</span>
       </div>
     </div>
   );
@@ -185,7 +204,9 @@ function MonthlyCard({ c, s }: { c: Challenge; s: Settings }) {
           </motion.div>
           <div className="min-w-0 flex-1">
             <div className="font-display text-xl font-bold uppercase leading-tight">{challengeText(c, s)}</div>
-            <div className="mt-0.5 text-xs text-muted">{done ? t('Badge earned!') : t('Finish it to earn this month’s badge')}</div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+              {done ? t('Badge earned!') : t('Finish it to earn this month’s badge')} <XpChip xp={XP_REWARD.monthly} done={done} />
+            </div>
             <div className="mt-2">
               <Bar value={c.value} target={c.target} color="bg-indigo-500" />
             </div>
@@ -306,7 +327,9 @@ function FriendsQuest({ friends, workouts, prs, s }: { friends: PublicProfile[] 
         <SectionTitle>{t('Friends Quest')}</SectionTitle>
         <div className="flex items-center gap-4">
           <div className="text-5xl">🤝</div>
-          <div className="text-sm text-white/85">{t('Team up with a friend: one shared goal for the week. Finish it together to earn the Dynamic Duo decoration.')}</div>
+          <div className="text-sm text-white/85">
+            {t('Team up with a friend: one shared goal for the week. Finish it together to earn the Dynamic Duo decoration.')} <XpChip xp={XP_REWARD.quest} className="align-middle" />
+          </div>
         </div>
         <button onClick={() => (friends?.length ? setPicker(true) : nav('/social?tab=friends'))} className="press cut-sm grad mt-4 w-full py-3 font-display font-bold uppercase tracking-wider">
           {friends?.length ? t('Start a quest') : t('Find friends first')}
@@ -460,7 +483,7 @@ function ActiveQuest({ q, uid, friends, mine, s }: { q: Quest; uid: string; frie
         </div>
         {done && (
           <motion.div className="mt-3 rounded-xl bg-done/15 px-3 py-2 text-center text-sm font-semibold text-done" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-            {t('Quest complete! 🎉 Great teamwork.')}
+            {t('Quest complete! 🎉 Great teamwork.')} +{XP_REWARD.quest} XP
           </motion.div>
         )}
       </div>
@@ -468,11 +491,298 @@ function ActiveQuest({ q, uid, friends, mine, s }: { q: Quest; uid: string; frie
   );
 }
 
+/* ------------------------------------------------------------------ battles */
+
+export const DUEL_INFO: Record<DuelKind, { icon: string; title: string; hint: string }> = {
+  pts: { icon: '⚡', title: 'Most league points', hint: 'Balanced for bodyweight and sex: a fair fight against anyone.' },
+  n: { icon: '🏋️', title: 'Most workouts', hint: 'Every session you log counts.' },
+  s: { icon: '🔁', title: 'Most working sets', hint: 'Warm-up sets don’t count.' },
+  v: { icon: '🧱', title: 'Most volume', hint: 'Total weight lifted. Fairest between lifters of a similar size.' },
+};
+
+const duelFmt = (kind: DuelKind, v: number, s: Settings) => (kind === 'v' ? vol(v, s) : kind === 'pts' ? `${v.toLocaleString('en-US')} ${t('pts')}` : String(v));
+
+/** 1-on-1 battles: challenge a friend to beat you at something until Sunday night. */
+function Battles({ friends, cur, s }: { friends: PublicProfile[] | null; cur: ReturnType<typeof leagueSummary>; s: Settings }) {
+  const uid = useAccount((a) => a.uid)!;
+  const duels = useSocial((st) => st.duels);
+  const loc = useLocation();
+  const nav = useNavigate();
+  const week = cur.wk.id;
+  const [picker, setPicker] = useState(false);
+  const [rival, setRival] = useState<PublicProfile | null>(null);
+  const now = Date.now();
+  // this week's battles, plus results of last week's for a few days
+  const shown = duels
+    .filter((d) => d.week === week || (now < d.end + 3 * 864e5 && d.status === 'on'))
+    .sort((a, b) => rankOf(a) - rankOf(b) || b.at - a.at);
+  function rankOf(d: Duel) {
+    if (d.status === 'pending' && d.from !== uid) return 0;
+    if (now >= d.end) return 3;
+    return d.status === 'on' ? 1 : 2;
+  }
+  const busy = new Set(duels.filter((d) => d.week === week).flatMap((d) => d.members));
+  const free = (friends ?? []).filter((f) => !busy.has(f.uid));
+
+  // a friend's profile can open this with ?duel=<uid>
+  useEffect(() => {
+    const want = new URLSearchParams(loc.search).get('duel');
+    if (!want || !friends) return;
+    const p = friends.find((f) => f.uid === want);
+    nav('/compete', { replace: true });
+    if (!p) return;
+    if (busy.has(p.uid)) toast(t('You already have a battle with @{nick} this week', { nick: p.nick }));
+    else setRival(p);
+  }, [loc.search, friends]);
+
+  const start = async (p: PublicProfile, kind: DuelKind) => {
+    setRival(null);
+    try {
+      const end = +addDays(weekStart(new Date()), 7);
+      await (await social()).startDuel(meRef(), p, week, end, kind, { [uid]: cur.wk[kind], [p.uid]: statsOf(p, week)?.[kind] ?? 0 });
+      haptic('success');
+      toast(t('Battle sent to @{nick} ⚔️', { nick: p.nick }));
+    } catch {
+      toast(t('No internet connection'));
+    }
+  };
+
+  return (
+    <div className="cut relative overflow-hidden bg-card p-4">
+      <div className="absolute inset-0 opacity-25" style={{ background: 'radial-gradient(circle at 0% 0%, rgb(var(--accent)), transparent 50%), radial-gradient(circle at 100% 100%, #38bdf8, transparent 50%)' }} />
+      <div className="relative">
+        <SectionTitle right={t('{n} days left', { n: daysLeft('week') })}>{t('Battles')}</SectionTitle>
+        {shown.length === 0 && (
+          <div className="flex items-center gap-4">
+            <div className="text-5xl">⚔️</div>
+            <div className="text-sm text-white/85">
+              {t('Challenge a friend to a 1-on-1 until Sunday night. Only what you both do from now on counts.')}
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                <XpChip xp={XP_REWARD.duelWin} /> <span className="text-[11px] text-muted">{t('for the winner')}</span>
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="space-y-2.5">
+          <AnimatePresence initial={false}>
+            {shown.map((d) => (
+              <motion.div key={d.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
+                <DuelCard d={d} uid={uid} friends={friends} cur={cur} s={s} onRematch={(p) => setRival(p)} canRematch={(id) => !busy.has(id)} />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+        <button
+          onClick={() => (friends?.length ? (free.length ? setPicker(true) : toast(t('You’re already battling all your friends this week'))) : nav('/social?tab=friends'))}
+          className="press cut-sm grad mt-4 flex w-full items-center justify-center gap-2 py-3 font-display font-bold uppercase tracking-wider"
+        >
+          <Swords size={18} /> {friends?.length ? t('Challenge a friend') : t('Find friends first')}
+        </button>
+      </div>
+
+      <Sheet open={picker} onClose={() => setPicker(false)} title={t('Who do you want to battle?')}>
+        <div className="space-y-1.5 px-4 pt-2">
+          {free.map((p) => (
+            <button key={p.uid} onClick={() => (setPicker(false), setRival(p))} className="press cut-sm flex w-full items-center gap-3 bg-card2 p-2.5 text-left">
+              <div className="p-1">
+                <Avatar size={40} src={p.avatar ?? null} initial={p.nick} deco={p.deco ?? null} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">@{p.nick}</div>
+                <div className="text-xs text-muted">
+                  {t('Level {n}', { n: p.level ?? 1 })} · {t('{n} sessions this week', { n: statsOf(p, week)?.n ?? 0 })}
+                </div>
+              </div>
+              <Swords size={18} className="text-accent" />
+            </button>
+          ))}
+        </div>
+      </Sheet>
+      <Sheet open={!!rival} onClose={() => setRival(null)} title={rival ? t('Battle @{nick}', { nick: rival.nick }) : ''}>
+        <div className="space-y-2 px-4 pt-2">
+          <div className="text-sm text-muted">{t('Pick what you fight over. It runs until Sunday night ({n} days).', { n: daysLeft('week') })}</div>
+          {DUEL_KINDS.map((k, i) => (
+            <motion.button
+              key={k}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0, transition: { delay: i * 0.04 } }}
+              onClick={() => rival && void start(rival, k)}
+              className="press cut-sm flex w-full items-center gap-3 bg-card2 p-3 text-left"
+            >
+              <div className="w-10 shrink-0 text-center text-3xl">{DUEL_INFO[k].icon}</div>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-lg font-bold uppercase leading-tight">{t(DUEL_INFO[k].title)}</div>
+                <div className="mt-0.5 text-xs text-muted">{t(DUEL_INFO[k].hint)}</div>
+              </div>
+              <ChevronRight size={18} className="shrink-0 text-muted" />
+            </motion.button>
+          ))}
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-2 text-xs text-muted">
+            <span>
+              {t('Win')} <b className="text-accent">+{XP_REWARD.duelWin} XP</b>
+            </span>
+            <span>
+              {t('Tie')} <b className="text-white">+{XP_REWARD.duelDraw} XP</b>
+            </span>
+            <span>
+              {t('Lose but show up')} <b className="text-white">+{XP_REWARD.duelLoss} XP</b>
+            </span>
+          </div>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+function DuelCard({ d, uid, friends, cur, s, onRematch, canRematch }: { d: Duel; uid: string; friends: PublicProfile[] | null; cur: ReturnType<typeof leagueSummary>; s: Settings; onRematch: (p: PublicProfile) => void; canRematch: (uid: string) => boolean }) {
+  const other = d.members.find((m) => m !== uid)!;
+  const p = friends?.find((f) => f.uid === other);
+  const nick = d.nicks[other] ?? '';
+  const over = Date.now() >= d.end;
+  const mineNow = cur.wk.id === d.week ? cur.wk : cur.pw.id === d.week ? cur.pw : null;
+  const sc = duelScores(d, { [uid]: mineNow, [other]: p ? statsOf(p, d.week) : null });
+  const a = sc[uid] ?? 0;
+  const b = sc[other] ?? 0;
+  const share = a + b ? a / (a + b) : 0.5;
+  const result = d.final ? duelOutcome(sc, uid, other) : null;
+  const incoming = d.status === 'pending' && d.from !== uid;
+  const waiting = d.status === 'pending' && d.from === uid;
+  const fmt = (v: number) => duelFmt(d.kind, v, s);
+  const so = social;
+
+  const accept = async () => {
+    haptic('success');
+    await (await so()).acceptDuel(meRef(), d).catch(() => toast(t('No internet connection')));
+  };
+  const drop = async (ask: string) => {
+    if (await confirmDialog(ask, t('@{nick} will see that it’s off.', { nick }), t('Yes'), true)) await (await so()).dropDuel(d.id);
+  };
+
+  const side = (who: 'me' | 'them') => (
+    <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 ${who === 'them' ? 'order-3' : ''}`}>
+      {who === 'me' ? <Avatar size={44} /> : <Avatar size={44} src={p?.avatar ?? d.avatars?.[other] ?? null} initial={nick} deco={p?.deco ?? null} />}
+      <div className="max-w-full truncate text-xs font-semibold">{who === 'me' ? t('You') : '@' + nick}</div>
+      <div className={`font-display text-xl font-bold leading-none ${who === 'me' ? 'text-accent' : 'text-sky-400'}`}>{fmt(who === 'me' ? a : b)}</div>
+    </div>
+  );
+
+  return (
+    <div className={`rounded-2xl bg-card2/90 p-3 ${incoming ? 'ring-2 ring-accent' : ''}`}>
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+        <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+          <span className="text-base leading-none">{DUEL_INFO[d.kind].icon}</span>
+          <span className="truncate">{t(DUEL_INFO[d.kind].title)}</span>
+        </span>
+        {!over && !incoming && (
+          <button onClick={() => void drop(waiting ? t('Cancel this battle?') : t('Give up this battle?'))} className="flex shrink-0 items-center text-muted" aria-label={t('Cancel')}>
+            <X size={15} />
+          </button>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {side('me')}
+        <div className="order-2 flex shrink-0 flex-col items-center">
+          <motion.div animate={d.status === 'on' && !over ? { rotate: [0, -12, 12, 0] } : {}} transition={{ duration: 0.6, repeat: 2, repeatDelay: 2.5 }}>
+            <Swords size={26} className="text-white/80" />
+          </motion.div>
+          <span className="font-display text-[11px] font-bold tracking-widest text-muted">VS</span>
+        </div>
+        {side('them')}
+      </div>
+      {d.status === 'on' && (
+        <div className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-sky-400">
+          <motion.div className="grad absolute inset-y-0 left-0" initial={{ width: '50%' }} animate={{ width: `${share * 100}%` }} transition={{ type: 'spring', stiffness: 90, damping: 16 }} />
+          <div className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-bg/60" />
+        </div>
+      )}
+      <div className="mt-2.5 text-center text-sm">
+        {incoming ? (
+          <>
+            <div className="text-white/85">{t('@{nick} challenged you!', { nick })}</div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button onClick={() => void drop(t('Decline the battle?'))} className="press rounded-xl bg-white/10 py-2.5 font-semibold">
+                {t('Decline')}
+              </button>
+              <button onClick={() => void accept()} className="press grad rounded-xl py-2.5 font-display font-bold uppercase tracking-wider">
+                {t('Accept')}
+              </button>
+            </div>
+          </>
+        ) : waiting ? (
+          <span className="text-muted">{t('Waiting for @{nick} to accept…', { nick })}</span>
+        ) : result ? (
+          <div className="space-y-2">
+            <motion.div
+              className={`rounded-xl px-3 py-2 font-display text-lg font-bold uppercase ${result === 'win' ? 'grad' : result === 'draw' ? 'bg-white/10' : 'bg-sky-400/20 text-sky-300'}`}
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 14 }}
+            >
+              {result === 'win'
+                ? `🏆 ${t('Victory!')} +${XP_REWARD.duelWin} XP`
+                : result === 'draw'
+                  ? `🤝 ${t('Tie')} +${XP_REWARD.duelDraw} XP`
+                  : `${t('@{nick} won', { nick })}${a > 0 ? ` · +${XP_REWARD.duelLoss} XP` : ''}`}
+            </motion.div>
+            {p && canRematch(p.uid) && (
+              <button onClick={() => onRematch(p)} className="press w-full py-1 text-sm font-semibold text-accent">
+                {t('Rematch this week')}
+              </button>
+            )}
+          </div>
+        ) : over ? (
+          <span className="text-muted">{t('Time’s up! Counting the results…')}</span>
+        ) : (
+          <span className={a === b ? 'text-muted' : a > b ? 'font-semibold text-accent' : 'font-semibold text-sky-300'}>
+            {a === b ? t('All square. Next workout takes the lead!') : a > b ? t('You lead by {v}', { v: fmt(a - b) }) : t('@{nick} leads by {v}. Time to train!', { nick, v: fmt(b - a) })}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Level, XP this week and strength rank: what all of this is for. */
+function StatusCard({ ws }: { ws: Workout[] }) {
+  const nav = useNavigate();
+  const journey = useJourney();
+  const { ctx, data: ranks } = useRanks();
+  const xpLog = useSettings((s) => s.xpLog);
+  const lvl = levelFromXp(journey?.xp ?? 0);
+  const w0 = +weekStart(new Date());
+  const weekXp = journey ? xpBetween(journey, ws, xpLog ?? [], w0, w0 + 7 * 864e5) : 0;
+  const overall = ranks?.overall ?? null;
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <button onClick={() => nav('/levels')} className="press cut relative flex items-center gap-2.5 overflow-hidden bg-card p-3 text-left">
+        <LevelBadge level={lvl.level} size={46} />
+        <div className="min-w-0 flex-1">
+          <div className="label !text-[9px]">{t('Level {n}', { n: lvl.level })}</div>
+          <div className="font-display text-lg font-bold leading-tight text-accent">+{weekXp.toLocaleString()} XP</div>
+          <div className="text-[10px] text-muted">{t('this week')}</div>
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+            <motion.div className="grad h-full" initial={{ width: 0 }} animate={{ width: `${(lvl.into / lvl.need) * 100}%` }} transition={{ duration: 0.9 }} />
+          </div>
+        </div>
+      </button>
+      <button onClick={() => nav('/ranks')} className="press cut relative flex items-center gap-2.5 overflow-hidden bg-card p-3 text-left">
+        {overall != null && <div className="absolute inset-0 opacity-25" style={{ background: `radial-gradient(circle at 15% 50%, ${tierOf(overall).c[1]}, transparent 65%)` }} />}
+        <RankBadge score={ctx === null ? null : overall} size={46} />
+        <div className="relative min-w-0 flex-1">
+          <div className="label !text-[9px]">{t('Strength rank')}</div>
+          {ctx === null ? <div className="text-xs text-white/80">{t('Tap to unlock')}</div> : <TierName score={overall} className="block truncate text-lg leading-tight" />}
+          {overall != null && <div className="font-display text-xs text-muted">{overall} pts</div>}
+        </div>
+      </button>
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ league */
 
-type Metric = 'pts' | 'n' | 'v';
+type Metric = 'pts' | 'xp' | 'n' | 'v';
 
-function League({ friends, cur, s, coefSet }: { friends: PublicProfile[] | null; cur: ReturnType<typeof leagueSummary>; s: Settings; coefSet: boolean }) {
+function League({ friends, cur, s, coefSet, myXp }: { friends: PublicProfile[] | null; cur: ReturnType<typeof leagueSummary>; s: Settings; coefSet: boolean; myXp: { wk: number; mo: number } }) {
   const uid = useAccount((a) => a.uid)!;
   const nav = useNavigate();
   const [period, setPeriod] = useState<'week' | 'month'>('month');
@@ -481,15 +791,18 @@ function League({ friends, cur, s, coefSet }: { friends: PublicProfile[] | null;
   const id = period === 'week' ? cur.wk.id : cur.mo.id;
   const mine = period === 'week' ? cur.wk : cur.mo;
   const rows = [
-    { uid, nick: t('You'), avatar: useSettings.getState().avatar ?? null, deco: s.deco ?? null, st: mine, fair: coefSet, me: true },
-    ...(friends ?? []).map((p) => ({ uid: p.uid, nick: '@' + p.nick, avatar: p.avatar ?? null, deco: p.deco ?? null, st: statsOf(p, id), fair: !!p.fair, me: false })),
+    { uid, nick: t('You'), avatar: useSettings.getState().avatar ?? null, deco: s.deco ?? null, st: mine, fair: coefSet, me: true, xp: period === 'week' ? myXp.wk : myXp.mo },
+    ...(friends ?? []).map((p) => {
+      const x = period === 'week' ? p.xpw : p.xpm;
+      return { uid: p.uid, nick: '@' + p.nick, avatar: p.avatar ?? null, deco: p.deco ?? null, st: statsOf(p, id), fair: !!p.fair, me: false, xp: x?.id === id ? x.v : 0 };
+    }),
   ]
-    .map((r) => ({ ...r, val: r.st ? r.st[metric] : 0 }))
+    .map((r) => ({ ...r, val: metric === 'xp' ? r.xp : r.st ? r.st[metric] : 0 }))
     .sort((a, b) => b.val - a.val || (a.me ? -1 : 1));
   const top = rows[0]?.val ?? 0;
   const lm = monthId(subMonths(new Date(), 1));
   const last = (s.medals ?? []).find((m) => m.m === lm);
-  const fmt = (v: number) => (metric === 'v' ? vol(v, s) : metric === 'pts' ? `${v.toLocaleString('en-US')} ${t('pts')}` : String(v));
+  const fmt = (v: number) => (metric === 'v' ? vol(v, s) : metric === 'pts' ? `${v.toLocaleString('en-US')} ${t('pts')}` : metric === 'xp' ? `${v.toLocaleString('en-US')} XP` : String(v));
 
   return (
     <div className="cut bg-card p-4">
@@ -514,6 +827,7 @@ function League({ friends, cur, s, coefSet }: { friends: PublicProfile[] | null;
         {(
           [
             ['pts', t('Points')],
+            ['xp', 'XP'],
             ['n', t('Sessions')],
             ['v', t('Volume')],
           ] as [Metric, string][]
@@ -575,6 +889,9 @@ function League({ friends, cur, s, coefSet }: { friends: PublicProfile[] | null;
           </p>
           <p>{t('To keep it fair, lifted weight is adjusted for bodyweight and sex with the DOTS formula used in powerlifting — a lighter lifter or a woman gets more points for the same weight. Your bodyweight itself is not shown to anyone.')}</p>
           <p>{t('At the end of each month the top 3 get a medal for their trophy cabinet. The winner also unlocks the Monthly Champion decoration.')}</p>
+          <p>
+            <b>XP</b>: {t('everything you earn from workouts, challenges, Friends Quests and battles. Medals pay out too: 1st +{a} XP, 2nd +{b} XP, 3rd +{c} XP.', { a: XP_REWARD.league[0], b: XP_REWARD.league[1], c: XP_REWARD.league[2] })}
+          </p>
         </div>
       </Sheet>
     </div>
@@ -616,7 +933,6 @@ export function Compete() {
   const settings = useSettings();
   const workouts = useAllWorkouts();
   const bw = useLatestBodyweight();
-  const { ctx, data: ranks } = useRanks();
   const badges = useBadges();
   const friends = useLeagueFriends(signedIn && loc.pathname === '/compete');
   const ws = workouts ?? [];
@@ -627,7 +943,14 @@ export function Compete() {
   const monthly = useMemo(() => monthlyChallenge(ws, cx, new Date(), prs), [workouts, prs]);
   const monthBadges = useMemo(() => monthlyBadges(ws, cx), [workouts]);
   const cur = useMemo(() => leagueSummary(ws, coef, typeOf), [workouts, coef]);
-  const overall = ranks?.overall ?? null;
+  const journey = useJourney();
+  const xpLog = settings.xpLog;
+  const myXp = useMemo(() => {
+    if (!journey) return { wk: 0, mo: 0 };
+    const w0 = +weekStart(new Date());
+    const m0 = startOfMonth(new Date());
+    return { wk: xpBetween(journey, ws, xpLog ?? [], w0, w0 + 7 * 864e5), mo: xpBetween(journey, ws, xpLog ?? [], +m0, +addMonths(m0, 1)) };
+  }, [journey, workouts, xpLog]);
 
   return (
     <Page>
@@ -647,29 +970,22 @@ export function Compete() {
         }
       />
       <div className="space-y-3 px-4 pb-10">
-        <button onClick={() => nav('/ranks')} className="press cut relative flex w-full items-center gap-3 overflow-hidden bg-card p-3 text-left">
-          {overall != null && <div className="absolute inset-0 opacity-25" style={{ background: `radial-gradient(circle at 15% 50%, ${tierOf(overall).c[1]}, transparent 65%)` }} />}
-          <RankBadge score={ctx === null ? null : overall} size={48} />
-          <div className="relative min-w-0 flex-1">
-            <div className="label !text-[9px]">{t('Strength rank')}</div>
-            {ctx === null ? <div className="text-sm text-white/80">{t('Tap to unlock')}</div> : <TierName score={overall} className="block truncate text-xl leading-tight" />}
-          </div>
-          <Swords size={18} className="relative text-muted" />
-          <ChevronRight size={18} className="relative text-muted" />
-        </button>
+        <StatusCard ws={ws} />
+
+        {signedIn && <Battles friends={friends} cur={cur} s={settings} />}
 
         <WeeklyChallenges list={weekly} s={settings} />
 
         {signedIn ? (
           <>
             <FriendsQuest friends={friends} workouts={ws} prs={prs} s={settings} />
-            <League friends={friends} cur={cur} s={settings} coefSet={!!(bw && settings.sex)} />
+            <League friends={friends} cur={cur} s={settings} coefSet={!!(bw && settings.sex)} myXp={myXp} />
           </>
         ) : (
           <div className="cut bg-card p-5 text-center">
             <div className="text-4xl">🏆</div>
             <div className="mt-2 font-display text-xl font-bold uppercase">{t('Compete with friends')}</div>
-            <div className="mt-1 text-sm text-muted">{t('Create an account to join weekly and monthly leagues and team up in Friends Quests.')}</div>
+            <div className="mt-1 text-sm text-muted">{t('Create an account to battle friends 1-on-1, join weekly and monthly leagues and team up in Friends Quests.')}</div>
             <button onClick={() => nav('/settings')} className="press cut-sm grad mt-4 w-full py-3 font-display font-bold uppercase tracking-wider">
               {t('Create account')}
             </button>
@@ -680,5 +996,42 @@ export function Compete() {
         <Cabinet badges={monthBadges} medals={settings.medals ?? []} />
       </div>
     </Page>
+  );
+}
+
+/** Home-screen card: this week's challenges and your current battle, a tap away from Compete. */
+export function CompeteTeaser() {
+  const nav = useNavigate();
+  const workouts = useAllWorkouts();
+  const uid = useAccount((a) => (a.status === 'signedIn' ? a.uid : null));
+  const duels = useSocial((st) => st.duels);
+  const ws = workouts ?? [];
+  const weekly = useMemo(() => weeklyChallenges(ws, { typeOf, muscleOf }, new Date(), prCounts(ws, typeOf)), [workouts]);
+  const done = weekly.filter((c) => c.value >= c.target).length;
+  const week = weekId(new Date());
+  const live = uid ? duels.filter((d) => d.week === week) : [];
+  const incoming = live.find((d) => d.status === 'pending' && d.from !== uid);
+  const on = live.filter((d) => d.status === 'on');
+  return (
+    <button onClick={() => nav('/compete')} className={`press cut relative overflow-hidden bg-card p-3 text-left ${incoming ? 'ring-2 ring-accent' : ''}`}>
+      <div className="label !text-[9px]">{incoming ? t('New battle!') : t('Weekly challenges')}</div>
+      {incoming ? (
+        <div className="truncate font-display text-lg font-bold uppercase leading-tight">⚔️ @{incoming.nicks[incoming.from]}</div>
+      ) : (
+        <div className="font-display text-lg font-bold uppercase leading-tight">
+          {done}/{weekly.length} <span className="text-sm text-muted">{t('done')}</span>
+        </div>
+      )}
+      <div className="mt-2 flex gap-1">
+        {weekly.map((c) => (
+          <div key={c.kind} className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+            <div className="grad h-full" style={{ width: `${Math.min(100, (c.value / Math.max(1, c.target)) * 100)}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 truncate text-[10px] text-muted">
+        {on.length ? t('{n} battles on · tap to check', { n: on.length }) : done < weekly.length ? t('+{n} XP waiting', { n: (weekly.length - done) * XP_REWARD.challenge + XP_REWARD.allChallenges }) : t('All done. Battle a friend?')}
+      </div>
+    </button>
   );
 }

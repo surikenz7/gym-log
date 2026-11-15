@@ -1,4 +1,4 @@
-import type { PeriodStats, QuestAvg, QuestKind, QuestWeek } from '../lib/compete';
+import type { DuelKind, PeriodStats, QuestAvg, QuestKind, QuestWeek } from '../lib/compete';
 import type { Routine, Workout } from '../types';
 import { firebase } from './firebase';
 
@@ -11,6 +11,7 @@ import { firebase } from './firebase';
  *  posts/{owner}/w/{workoutId}        { likes: { uid: nick }, comments: count }
  *  posts/{owner}/w/{workoutId}/comments/{id}   { from, nick, avatar, text, at }
  *  quests/{week_a_b}                  weekly Friends Quest: { members, nicks, avatars, week, kind, goal, from, at }
+ *  quests/{duel_week_a_b}             1-on-1 battle for the week: { type: 'duel', members, week, kind, base, status, final? }
  */
 
 /** What everyone you follow can see on your profile (users/{uid}). */
@@ -42,6 +43,9 @@ export interface PublicProfile {
   fair?: boolean;
   /** monthly leagues won */
   golds?: number;
+  /** XP earned this week / month */
+  xpw?: { id: string; v: number };
+  xpm?: { id: string; v: number };
   /** Friends Quest stats: this week, average week */
   qw?: QuestWeek;
   qa?: QuestAvg;
@@ -59,7 +63,7 @@ export interface Follower {
 
 export interface InboxItem {
   id: string;
-  kind: 'tag' | 'follow' | 'accepted' | 'like' | 'comment' | 'quest' | 'story';
+  kind: 'tag' | 'follow' | 'accepted' | 'like' | 'comment' | 'quest' | 'story' | 'duel' | 'duelAccepted';
   from: string;
   nick: string;
   avatar?: string | null;
@@ -431,6 +435,71 @@ export async function finishQuest(id: string) {
 export async function leaveQuest(id: string) {
   const { db, fs } = await firebase();
   await fs.deleteDoc(fs.doc(db, 'quests', id));
+}
+
+/* ---------------- battles (1-on-1 duels) ---------------- */
+
+/*
+ * A battle runs until the end of the ISO week. It lives in the quests collection (same rules: two
+ * members, either may update or delete). `base` is each person's number for the week when the
+ * challenge was sent, so only what you do after that counts. When the week is over the first of
+ * the two to open the app writes `final` (what each did during the battle).
+ */
+export interface Duel {
+  id: string;
+  type: 'duel';
+  members: string[];
+  nicks: Record<string, string>;
+  avatars?: Record<string, string | null>;
+  week: string;
+  /** when the week (and the battle) ends */
+  end: number;
+  kind: DuelKind;
+  from: string;
+  at: number;
+  status: 'pending' | 'on';
+  base: Record<string, number>;
+  final?: Record<string, number>;
+}
+
+export const duelId = (week: string, a: string, b: string) => `duel_${week}_${[a, b].sort().join('_')}`;
+
+export async function startDuel(me: { uid: string; nick: string; avatar?: string | null }, them: PublicProfile, week: string, end: number, kind: DuelKind, base: Record<string, number>) {
+  const { db, fs } = await firebase();
+  const id = duelId(week, me.uid, them.uid);
+  const duel: Omit<Duel, 'id'> = {
+    type: 'duel',
+    members: [me.uid, them.uid].sort(),
+    nicks: { [me.uid]: me.nick, [them.uid]: them.nick },
+    avatars: { [me.uid]: me.avatar ?? null, [them.uid]: them.avatar ?? null },
+    week,
+    end,
+    kind,
+    from: me.uid,
+    at: Date.now(),
+    status: 'pending',
+    base,
+  };
+  await fs.setDoc(fs.doc(db, 'quests', id), duel);
+  await notify(them.uid, { kind: 'duel', from: me.uid, nick: me.nick, avatar: me.avatar ?? null }).catch(() => {});
+  return id;
+}
+
+export async function acceptDuel(me: { uid: string; nick: string; avatar?: string | null }, d: Duel) {
+  const { db, fs } = await firebase();
+  await fs.updateDoc(fs.doc(db, 'quests', d.id), { status: 'on' });
+  await notify(d.from, { kind: 'duelAccepted', from: me.uid, nick: me.nick, avatar: me.avatar ?? null }).catch(() => {});
+}
+
+/** Decline, cancel or clear away a battle. */
+export async function dropDuel(id: string) {
+  const { db, fs } = await firebase();
+  await fs.deleteDoc(fs.doc(db, 'quests', id)).catch(() => {});
+}
+
+export async function finalizeDuel(id: string, final: Record<string, number>) {
+  const { db, fs } = await firebase();
+  await fs.updateDoc(fs.doc(db, 'quests', id), { final }).catch(() => {});
 }
 
 export function watchQuests(me: string, cb: (q: Quest[]) => void) {

@@ -188,7 +188,7 @@ export function WorkoutEdit() {
 
   return (
     <Page pushed className="pb-32">
-      <div className="sticky top-0 z-20 bg-bg/90 pt-safe backdrop-blur-xl">
+      <div className="sticky top-0 z-20 bg-bg/95 pt-safe">
         <div className="flex h-12 items-center px-4">
           <button onClick={() => nav(-1)} className="w-16 text-left text-accent">
             {t('Cancel')}

@@ -69,6 +69,32 @@ export async function resetSyncState() {
   await db.kv.delete(KV_CLOUD);
 }
 
+/*
+ * Workouts / routines written on this device since the last push. null = not known (app just
+ * started), so the next push checks every record once; after that only the changed ones are
+ * serialised and hashed, which keeps a sync from stalling the app with a long, photo-heavy history.
+ */
+const changed: Record<'w' | 'r', Set<string> | null> = { w: null, r: null };
+let tracking = false;
+
+/** Starts recording which records change (call once, before the first sync). */
+export function trackChanges() {
+  if (tracking) return;
+  tracking = true;
+  for (const [t, key] of [
+    [db.workouts, 'w'],
+    [db.routines, 'r'],
+  ] as const) {
+    const mark = (id: unknown) => void (typeof id === 'string' && changed[key]?.add(id));
+    t.hook('creating', (id, obj) => mark(id ?? (obj as { id?: string }).id));
+    t.hook('updating', (_m, id) => mark(id));
+    t.hook('deleting', (id) => mark(id));
+  }
+}
+
+/** Lets the browser draw a frame between chunks of a long job. */
+const breathe = () => new Promise((r) => setTimeout(r, 0));
+
 export interface SyncResult {
   pulled: number;
   pushed: number;
@@ -123,7 +149,8 @@ export async function syncNow(uid: string, profile: Record<string, unknown> | nu
   }
 
   // ---------- merge clean-up: the same workout from two sources must not count twice ----------
-  const deduped = await dedupeLocal();
+  // (only records pulled from another device can bring in a copy)
+  const deduped = pulled ? await dedupeLocal() : { workouts: 0, routines: 0, folders: 0, exercises: 0, measures: 0 };
 
   // ---------- push: new / changed / deleted records ----------
   let batch = fs.writeBatch(fdb);
@@ -138,12 +165,22 @@ export async function syncNow(uid: string, profile: Record<string, unknown> | nu
     }
   };
   const now = Date.now();
-  for (const [name, rows, key] of [
-    ['workouts', (await db.workouts.toArray()) as (Workout | Routine)[], 'w'],
-    ['routines', (await db.routines.toArray()) as (Workout | Routine)[], 'r'],
+  // a first sync for this account (or after a reset) checks everything
+  const todo = st.pulledAt ? { w: changed.w, r: changed.r } : { w: null, r: null };
+  if (tracking) changed.w = changed.r = new Set();
+  try {
+  for (const [name, table, key] of [
+    ['workouts', db.workouts, 'w'],
+    ['routines', db.routines, 'r'],
   ] as const) {
-    const seen = new Set<string>();
+    const only = todo[key];
+    const seen = new Set<string>(only ? ((await table.toCollection().primaryKeys()) as string[]) : []);
+    const rows: (Workout | Routine)[] = only
+      ? ((await (table as typeof db.workouts).bulkGet([...only])) as (Workout | Routine | undefined)[]).filter((r): r is Workout | Routine => !!r)
+      : await (table as typeof db.workouts).toArray();
+    let i = 0;
     for (const row of rows) {
+      if (++i % 20 === 0) await breathe();
       seen.add(row.id);
       const data = JSON.stringify(row);
       const h = hash(data);
@@ -157,6 +194,11 @@ export async function syncNow(uid: string, profile: Record<string, unknown> | nu
       await queue(`${base}/${name}/${id}`, { deleted: true, updatedAt: now });
       delete st[key][id];
     }
+  }
+  } catch (e) {
+    // check everything again next time
+    changed.w = changed.r = null;
+    throw e;
   }
   const bundle = JSON.stringify(await localBundle());
   if (hash(bundle) !== st.bundle) {

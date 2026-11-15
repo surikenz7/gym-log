@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { useNavigate } from 'react-router-dom';
 import { haptic } from '../lib/haptics';
 import { toPage } from '../lib/orientation';
+import { setMoving } from '../lib/animPause';
 import { DOCK_TABS } from './Dock';
 
 /** A soft, slightly floaty spring — it carries the speed of the flick into the glide. */
@@ -36,7 +37,7 @@ export function TabPager({ index, pages }: { index: number; pages: ReactNode[] }
   const glide = (i: number, velocity = 0) => {
     anim.current?.stop();
     showAll(true);
-    const a = animate(pos, i, { ...SPRING, velocity });
+    const a = animate(pos, i, { ...SPRING, velocity, onUpdate: setMoving });
     anim.current = a;
     void a.then(() => anim.current === a && showAll(false));
   };
@@ -116,6 +117,7 @@ export function TabPager({ index, pages }: { index: number; pages: ReactNode[] }
         if (p < 0) p *= 0.3;
         if (p > max) p = max + (p - max) * 0.3;
         pos.set(p);
+        setMoving();
         d.samples.push([dx, e.timeStamp]);
         if (d.samples.length > 5) d.samples.shift();
       }}

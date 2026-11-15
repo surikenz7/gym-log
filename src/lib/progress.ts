@@ -123,8 +123,33 @@ export interface WorkoutReward {
   achievements: Achievement[];
 }
 
-export interface Journey {
+/** XP for things other than workouts: challenges, quests, battles, league medals (kept in settings.xpLog). */
+export interface XpAward {
+  /** what it was for, e.g. `wc:2026-W46:sessions` — each is awarded once */
+  id: string;
   xp: number;
+  /** English text with optional {vars}, translated when shown */
+  label: string;
+  vars?: Record<string, string | number>;
+  at: number;
+}
+
+export const XP_REWARD = {
+  challenge: 100,
+  allChallenges: 250,
+  monthly: 500,
+  quest: 300,
+  duelWin: 400,
+  duelDraw: 200,
+  duelLoss: 75,
+  league: [750, 500, 300],
+} as const;
+
+export interface Journey {
+  /** workouts + bonus XP */
+  xp: number;
+  /** of which from challenges, quests, battles and medals */
+  bonusXp?: number;
   totals: Totals;
   /** achievement id → workout that unlocked it */
   unlocked: Map<string, { workoutId: string; date: number }>;
@@ -195,6 +220,33 @@ export function computeJourney(workouts: Workout[], typeOf: (id: string) => Exer
   // a streak is only alive if you trained this week or last week
   if (lastWeek != null && week(Date.now()) - lastWeek > 1) t.streak = 0;
   return { xp, totals: t, unlocked, byWorkout };
+}
+
+/**
+ * Adds bonus XP to a journey. Each workout's `xpBefore` includes bonuses earned before it, so
+ * level-ups shown for a workout stay right.
+ */
+export function withBonusXp(j: Journey, workouts: Workout[], log: XpAward[]): Journey {
+  if (!log.length) return j;
+  const awards = [...log].sort((a, b) => a.at - b.at);
+  const total = awards.reduce((n, a) => n + a.xp, 0);
+  const byWorkout = new Map<string, WorkoutReward>();
+  let i = 0;
+  let before = 0;
+  for (const w of [...workouts].sort((a, b) => a.start - b.start)) {
+    while (i < awards.length && awards[i].at < w.start) before += awards[i++].xp;
+    const r = j.byWorkout.get(w.id);
+    if (r) byWorkout.set(w.id, { ...r, xpBefore: r.xpBefore + before });
+  }
+  return { ...j, xp: j.xp + total, bonusXp: total, byWorkout };
+}
+
+/** XP earned between two times: workouts that started then + bonus awards given then. */
+export function xpBetween(j: Journey, workouts: Workout[], log: XpAward[], from: number, to: number) {
+  let xp = 0;
+  for (const w of workouts) if (w.start >= from && w.start < to) xp += j.byWorkout.get(w.id)?.xp ?? 0;
+  for (const a of log) if (a.at >= from && a.at < to) xp += a.xp;
+  return xp;
 }
 
 /** Fun "that's like lifting…" comparisons for a workout's volume (kg). */

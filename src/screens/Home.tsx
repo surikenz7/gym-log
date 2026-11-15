@@ -18,7 +18,8 @@ import type { Workout } from '../types';
 import { Page } from '../components/ui';
 import { typeOf } from '../lib/exercises';
 import { useAllWorkouts } from '../lib/hooks';
-import { levelFromXp, levelTitle } from '../lib/progress';
+import { CompeteTeaser } from './Compete';
+import { levelFromXp } from '../lib/progress';
 import { tierOf } from '../lib/ranks';
 import { workoutVolume } from '../lib/stats';
 import { fmtDurationLong, fmtVolume } from '../lib/units';
@@ -256,14 +257,7 @@ export function Home() {
               {overall != null && <div className="font-display text-xs text-muted">{overall} pts</div>}
             </div>
           </button>
-          <button onClick={() => nav('/levels')} className="press cut bg-card p-3 text-left">
-            <div className="label !text-[9px]">{t('Level {n}', { n: lvl.level })}</div>
-            <div className="truncate font-display text-lg font-bold uppercase leading-tight">{t(levelTitle(lvl.level))}</div>
-            <div className="mt-2 h-1.5 overflow-hidden bg-white/10">
-              <motion.div className="grad h-full" initial={{ width: 0 }} animate={{ width: `${(lvl.into / lvl.need) * 100}%` }} transition={{ duration: 0.9 }} />
-            </div>
-            <div className="mt-1 text-[10px] text-muted">{t('{n} XP to go', { n: lvl.need - lvl.into })}</div>
-          </button>
+          <CompeteTeaser />
           </div>
         )}
 

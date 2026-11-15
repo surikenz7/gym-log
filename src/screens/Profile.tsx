@@ -1,6 +1,6 @@
 import { format, startOfWeek, subWeeks } from 'date-fns';
 import { motion } from 'framer-motion';
-import { BarChart3, CalendarDays, Camera, Sparkles, Users, ChevronRight, Dumbbell, Flame, Medal, Ruler, Settings as SettingsIcon, Shield, Trash2 } from 'lucide-react';
+import { BarChart3, CalendarDays, Camera, Sparkles, ChevronRight, Dumbbell, Flame, Ruler, Settings as SettingsIcon, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarsChart } from '../components/LazyCharts';
@@ -109,10 +109,6 @@ export function Profile() {
     { label: 'Exercises', icon: Dumbbell, to: '/exercises' },
     { label: 'Measures', icon: Ruler, to: '/measures' },
     { label: 'Calendar', icon: CalendarDays, to: '/calendar' },
-    { label: 'Ranks', icon: Shield, to: '/ranks' },
-    { label: 'Trophies', icon: Medal, to: '/trophies' },
-    { label: 'Friends', icon: Users, to: '/social' },
-    { label: 'Decorations', icon: Sparkles, to: '/decorations' },
   ];
   const trophies = journey ? journey.unlocked.size : 0;
 

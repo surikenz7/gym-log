@@ -53,7 +53,7 @@ export function Avatar({ size = 40, ring, deco, src, initial, story }: { size?: 
         className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-[#000] font-display font-bold text-[#fff]"
         style={{ fontSize: size * 0.42, boxShadow: ring && !worn && !story ? `0 0 0 ${Math.max(2, size / 22)}px rgb(var(--bg)), 0 0 0 ${Math.max(4, size / 11)}px ${ring}` : undefined }}
       >
-        {photo ? <img src={photo} alt="" className="h-full w-full object-cover" draggable={false} /> : (name.trim()[0] ?? '🏋').toUpperCase()}
+        {photo ? <img src={photo} alt="" decoding="async" className="h-full w-full object-cover" draggable={false} /> : (name.trim()[0] ?? '🏋').toUpperCase()}
       </div>
       <DecorationArt id={worn} size={size} />
     </div>
@@ -138,7 +138,7 @@ export function WorkoutCard({ w, prs, index = 0, friend, onOpen, author, footer 
         </div>
         {(w.rating || w.tagged?.length || w.photos?.length) && (
           <div className="mt-2 flex items-center gap-2">
-            {w.photos?.[0] && <img src={w.photos[0]} alt="" className="h-10 w-10 rounded-lg object-cover" />}
+            {w.photos?.[0] && <img src={w.photos[0]} alt="" decoding="async" loading="lazy" className="h-10 w-10 rounded-lg object-cover" />}
             {w.photos && w.photos.length > 1 && <span className="text-xs text-muted">+{w.photos.length - 1}</span>}
             <RatingPill rating={w.rating} />
             {w.tagged?.length ? <span className="truncate text-xs text-muted">👥 {w.tagged.map((f) => '@' + f.nick).join(', ')}</span> : null}

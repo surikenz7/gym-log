@@ -1,20 +1,47 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { liveQuery } from 'dexie';
+import { useMemo } from 'react';
+import { create } from 'zustand';
 import { db } from '../db/db';
 import type { ExerciseType, WSet, Workout } from '../types';
 import { exerciseRanks, STANDARDS } from './ranks';
 import { exerciseBests, type Bests } from './stats';
 import { useRankCtx } from './useProgress';
 
+/*
+ * The whole workout history, read from the database ONCE per change and shared by every screen.
+ * (Each screen used to run its own query: a dozen full reads of every workout, photos included,
+ * after each save, which froze the app with a long history.) Don't mutate the array or its items.
+ */
+const useWorkoutsStore = create<{ list?: Workout[] }>(() => ({}));
+let watching = false;
+function watch() {
+  if (watching) return;
+  watching = true;
+  liveQuery(() => db.workouts.orderBy('start').reverse().toArray()).subscribe({
+    next: (list) => useWorkoutsStore.setState({ list }),
+    error: (e) => console.error('workouts query failed', e),
+  });
+}
+
+/** Every saved workout, newest first (undefined while loading). */
+export function useAllWorkouts(): Workout[] | undefined {
+  watch();
+  return useWorkoutsStore((s) => s.list);
+}
+
+/** Saved workouts that contain an exercise, newest first. */
+function useWorkoutsWith(exerciseId: string, excludeId?: string) {
+  const all = useAllWorkouts();
+  return useMemo(() => all?.filter((w) => w.id !== excludeId && w.exerciseIds.includes(exerciseId)), [all, exerciseId, excludeId]);
+}
+
 /** Sets from the most recent workout containing `exerciseId` (excluding `excludeId`). */
 export function usePreviousSets(exerciseId: string, excludeId?: string): WSet[] {
-  return (
-    useLiveQuery(async () => {
-      const ws = await db.workouts.where('exerciseIds').equals(exerciseId).toArray();
-      let last: Workout | undefined;
-      for (const w of ws) if (w.id !== excludeId && (!last || w.start > last.start)) last = w;
-      return last ? last.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets) : [];
-    }, [exerciseId, excludeId]) ?? []
-  );
+  const ws = useWorkoutsWith(exerciseId, excludeId);
+  return useMemo(() => {
+    const last = ws?.[0];
+    return last ? last.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets) : [];
+  }, [ws, exerciseId]);
 }
 
 export async function previousSets(exerciseId: string): Promise<WSet[]> {
@@ -23,26 +50,19 @@ export async function previousSets(exerciseId: string): Promise<WSet[]> {
   return last ? last.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets) : [];
 }
 
-export function useAllWorkouts(): Workout[] | undefined {
-  return useLiveQuery(() => db.workouts.orderBy('start').reverse().toArray(), []);
-}
-
 /** All-time bests for an exercise from saved workouts (excluding the running one). */
 export function useHistoryBests(exerciseId: string, type: ExerciseType, excludeId?: string): Bests | undefined {
-  return useLiveQuery(async () => {
-    if (!excludeId) return undefined;
-    const ws = await db.workouts.where('exerciseIds').equals(exerciseId).toArray();
-    return exerciseBests(ws.filter((w) => w.id !== excludeId), exerciseId, type);
-  }, [exerciseId, type, excludeId]);
+  const ws = useWorkoutsWith(exerciseId, excludeId);
+  return useMemo(() => (excludeId && ws ? exerciseBests(ws, exerciseId, type) : undefined), [ws, exerciseId, type, excludeId]);
 }
 
 /** Best rank score for an exercise from saved workouts (excluding the running one). */
 export function useHistoryRank(exerciseId: string, excludeId?: string) {
   const ctx = useRankCtx();
-  const score = useLiveQuery(async () => {
-    if (!ctx || !STANDARDS[exerciseId]) return null;
-    const ws = await db.workouts.where('exerciseIds').equals(exerciseId).toArray();
-    return exerciseRanks(ws.filter((w) => w.id !== excludeId), ctx).get(exerciseId)?.score ?? null;
-  }, [exerciseId, excludeId, ctx]);
+  const ws = useWorkoutsWith(exerciseId, excludeId);
+  const score = useMemo(() => {
+    if (!ctx || !STANDARDS[exerciseId] || !ws) return ctx === undefined ? undefined : null;
+    return exerciseRanks(ws, ctx).get(exerciseId)?.score ?? null;
+  }, [ws, ctx, exerciseId]);
   return { ctx, score };
 }

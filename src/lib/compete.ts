@@ -388,3 +388,35 @@ export function questOptions(me: { cur: QuestWeek; avg: QuestAvg }, them: { cur:
   for (const x of shuffle(groups.flat())) if (out.length < 3) out.push(x);
   return out;
 }
+
+/* ------------------------------------------------------------------ battles */
+
+/*
+ * 1-on-1 battles for the rest of the week, on numbers every profile already publishes for the week
+ * (PeriodStats): league points (balanced for bodyweight and sex, so anyone can fight anyone),
+ * sessions, working sets or volume. Only what each of you does after the challenge counts.
+ */
+export type DuelKind = 'pts' | 'n' | 's' | 'v';
+export const DUEL_KINDS: DuelKind[] = ['pts', 'n', 's', 'v'];
+
+export interface DuelLike {
+  members: string[];
+  kind: DuelKind;
+  base: Record<string, number>;
+  final?: Record<string, number>;
+}
+
+/** What each member has done since the battle started (or the final numbers once it's over). */
+export function duelScores(d: DuelLike, week: Record<string, PeriodStats | null | undefined>): Record<string, number> {
+  if (d.final) return d.final;
+  const out: Record<string, number> = {};
+  for (const m of d.members) out[m] = Math.max(0, (week[m]?.[d.kind] ?? 0) - (d.base[m] ?? 0));
+  return out;
+}
+
+export type DuelOutcome = 'win' | 'loss' | 'draw';
+export function duelOutcome(scores: Record<string, number>, me: string, other: string): DuelOutcome {
+  const a = scores[me] ?? 0;
+  const b = scores[other] ?? 0;
+  return a === b ? 'draw' : a > b ? 'win' : 'loss';
+}

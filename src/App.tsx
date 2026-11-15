@@ -3,7 +3,7 @@ import { useSettings } from './state/settings';
 import { Share } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Onboarding, useOnboarding, type OnboardingStart } from './screens/Onboarding';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { TabPager } from './components/TabPager';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { DialogHost, Portal, spring, ToastHost } from './components/ui';
@@ -19,6 +19,7 @@ import { Ranks } from './screens/Ranks';
 import { Compete } from './screens/Compete';
 import { RoutineEditor } from './screens/RoutineEditor';
 import { DecoSync } from './screens/Decorations';
+import { RewardSync } from './components/RewardSync';
 import { CloudSync } from './cloud/CloudSync';
 import { SocialSync } from './cloud/socialStore';
 import { useStoryUI } from './cloud/storyStore';
@@ -50,6 +51,48 @@ function StoryHost() {
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
 const Appearance = lazy(() => import('./screens/Appearance').then((m) => ({ default: m.Appearance })));
 
+
+/*
+ * iOS-style page transitions: a pushed page slides in from the right over the one below (which
+ * drifts a little to the left), and going back slides it away again. iOS's own edge-swipe back
+ * already animated the page, so a back that follows an edge swipe switches instantly.
+ */
+let edgeSwipeAt = 0;
+let edgeStart: number | null = null;
+if (typeof window !== 'undefined') {
+  const opt = { passive: true, capture: true } as const;
+  addEventListener('touchstart', (e) => {
+    const x = e.touches[0]?.clientX ?? 99;
+    edgeStart = x < 24 || x > innerWidth - 24 ? x : null;
+  }, opt);
+  // a tap on the back button near the edge doesn't count, only a swipe that starts there
+  addEventListener('touchmove', (e) => {
+    if (edgeStart != null && Math.abs((e.touches[0]?.clientX ?? edgeStart) - edgeStart) > 30) edgeSwipeAt = Date.now();
+  }, opt);
+  addEventListener('touchcancel', () => void (edgeStart != null && (edgeSwipeAt = Date.now())), opt);
+}
+type Dir = 1 | -1 | 0 | 'none';
+const EASE = [0.32, 0.72, 0, 1] as const;
+const PAGE = {
+  enter: (d: Dir) => (d === 1 ? { x: '100%', opacity: 1 } : d === -1 ? { x: '-28%', opacity: 1 } : d === 0 ? { x: 0, opacity: 0 } : { x: 0, opacity: 1 }),
+  center: { x: 0, opacity: 1, zIndex: 10, transition: { duration: 0.42, ease: EASE } },
+  exit: (d: Dir) => ({
+    ...(d === 1 ? { x: '-28%', opacity: 1 } : d === -1 ? { x: '100%', opacity: 1 } : { x: 0, opacity: d === 'none' ? 1 : 0 }),
+    zIndex: d === -1 ? 11 : 9,
+    transition: { duration: d === 'none' ? 0 : 0.42, ease: EASE },
+  }),
+};
+
+function useRouteDir(pathname: string): Dir {
+  const type = useNavigationType();
+  const last = useRef(pathname);
+  const dir = useRef<Dir>(1);
+  if (last.current !== pathname) {
+    last.current = pathname;
+    dir.current = type === 'POP' ? (Date.now() - edgeSwipeAt < 1500 ? 'none' : -1) : type === 'REPLACE' ? 0 : 1;
+  }
+  return dir.current;
+}
 
 function UpdatePrompt() {
   const {
@@ -120,6 +163,7 @@ export default function App() {
   if (isTabRoot) lastTab.current = tabIndex;
   const miniBar = useWorkout((s) => !!s.active && !s.open);
   const reduceMotion = useSettings((s) => !!s.reduceMotion);
+  const dir = useRouteDir(location.pathname);
   const needsOnboarding = useOnboarding();
   const [onboarding, setOnboarding] = useState<OnboardingStart | null>(null);
   useEffect(() => {
@@ -133,10 +177,19 @@ export default function App() {
       <main className="relative min-h-0 flex-1">
         {isTabRoot && <div className="top-fade" />}
         <TabPager index={lastTab.current} pages={[<Home key="home" />, <WorkoutTab key="workout" />, <Compete key="compete" />, <Profile key="profile" />]} />
+        <AnimatePresence initial={false} custom={dir}>
         {!isTabRoot && (
-          <div className="absolute inset-0 z-10 bg-bg">
+          <motion.div
+            key={location.pathname}
+            custom={dir}
+            variants={PAGE}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            className="page-layer absolute inset-0 z-10 bg-bg"
+          >
             <Suspense fallback={null}>
-            <Routes location={location} key={location.pathname}>
+            <Routes location={location}>
           <Route path="/explore" element={<Explore />} />
           <Route path="/ranks" element={<Ranks />} />
           <Route path="/levels" element={<Levels />} />
@@ -165,8 +218,9 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </Suspense>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </main>
       {/* floats over the page so content scrolls behind the glass */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
@@ -180,6 +234,7 @@ export default function App() {
       <RestWatcher />
       <RankSync />
       <DecoSync />
+      <RewardSync />
       <AnimatePresence>{onboarding && <Onboarding key={onboarding} start={onboarding} onDone={() => setOnboarding(null)} />}</AnimatePresence>
       <CloudSync />
       <SocialSync />

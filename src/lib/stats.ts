@@ -204,12 +204,18 @@ export function bestSessionVolume(workouts: Workout[], exerciseId: string, type:
 }
 
 /** Number of PR sets in every workout, computed in one chronological pass. */
+const prCache = new WeakMap<Workout[], { typeOf: (id: string) => ExerciseType; out: Map<string, number> }>();
+
+/** Number of PR sets in each workout (id → count). Cached per history array, which screens share. */
 export function prCounts(workouts: Workout[], typeOf: (id: string) => ExerciseType): Map<string, number> {
+  const hit = prCache.get(workouts);
+  if (hit && hit.typeOf === typeOf) return hit.out;
   const out = new Map<string, number>();
   const bests = new Map<string, Bests>();
   for (const w of [...workouts].sort((a, b) => a.start - b.start)) {
     let n = 0;
-    const seenBefore = new Set([...bests.keys()]);
+    // a first-ever session of an exercise sets its baseline, not a record
+    const seenBefore = new Set(w.exercises.map((e) => e.exerciseId).filter((id) => bests.has(id)));
     for (const e of w.exercises) {
       const type = typeOf(e.exerciseId);
       const b = bests.get(e.exerciseId) ?? {};
@@ -229,6 +235,7 @@ export function prCounts(workouts: Workout[], typeOf: (id: string) => ExerciseTy
     }
     out.set(w.id, n);
   }
+  prCache.set(workouts, { typeOf, out });
   return out;
 }
 

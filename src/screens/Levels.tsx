@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { motion } from 'framer-motion';
-import { Check, ChevronRight, Lock } from 'lucide-react';
+import { Check, ChevronRight, Lock, Zap } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LevelBadge } from '../components/LevelBadge';
@@ -8,7 +8,10 @@ import { Rays } from '../components/RankBadge';
 import { Header, Page } from '../components/ui';
 import { t } from '../i18n';
 import { useAllWorkouts } from '../lib/hooks';
-import { LEVEL_TITLES, levelFromXp, titleIndex, xpToReach } from '../lib/progress';
+import { LEVEL_TITLES, levelFromXp, titleIndex, XP_REWARD, xpToReach, type WorkoutReward } from '../lib/progress';
+import type { Workout } from '../types';
+import { useSettings } from '../state/settings';
+import { awardText } from '../components/RewardSync';
 import { useJourney } from '../lib/useProgress';
 
 const EARN: [string, string][] = [
@@ -18,6 +21,14 @@ const EARN: [string, string][] = [
   ['First workout this week', '+50'],
   ['Week streak bonus, per week in a row (up to 10)', '+10'],
   ['Each new trophy', '+75'],
+];
+const EARN_BONUS: [string, number][] = [
+  ['Each weekly challenge', XP_REWARD.challenge],
+  ['All three weekly challenges', XP_REWARD.allChallenges],
+  ['Monthly challenge', XP_REWARD.monthly],
+  ['Friends Quest completed', XP_REWARD.quest],
+  ['Battle won (draw +{n})', XP_REWARD.duelWin],
+  ['Friends league: 1st of the month', XP_REWARD.league[0]],
 ];
 
 /** Level, title ladder and where your XP came from: the XP counterpart of the Ranks page. */
@@ -29,6 +40,7 @@ export function Levels() {
   const lvl = levelFromXp(xp);
   const ti = titleIndex(lvl.level);
   const [light] = LEVEL_TITLES[ti][2];
+  const xpLog = useSettings((s) => s.xpLog);
   const recent = useMemo(
     () =>
       [...(workouts ?? [])]
@@ -40,6 +52,15 @@ export function Levels() {
         }),
     [workouts, journey],
   );
+  // workouts and bonus awards, newest first
+  const feed = useMemo(() => {
+    const items: ({ at: number; w: (typeof recent)[number] } | { at: number; a: NonNullable<typeof xpLog>[number] })[] = [
+      ...recent.map((w) => ({ at: w.w.start, w })),
+      ...(xpLog ?? []).map((a) => ({ at: a.at, a })),
+    ];
+    const cut = recent.length >= 12 ? recent[recent.length - 1].w.start : 0;
+    return items.filter((x) => x.at >= cut).sort((a, b) => b.at - a.at).slice(0, 20);
+  }, [recent, xpLog]);
 
   return (
     <Page pushed>
@@ -121,26 +142,57 @@ export function Levels() {
             </div>
           ))}
         </div>
+        <button onClick={() => nav('/compete')} className="press label mb-2 mt-4 flex w-full items-center justify-between">
+          <span>{t('Bonus XP · Compete tab')}</span> <ChevronRight size={14} />
+        </button>
+        <div className="cut divide-y divide-line/60 bg-card">
+          {EARN_BONUS.map(([what, n]) => (
+            <div key={what} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
+              <span className="text-white/85">{t(what, { n: XP_REWARD.duelDraw })}</span>
+              <span className="shrink-0 font-display font-bold text-accent">+{n} XP</span>
+            </div>
+          ))}
+        </div>
+        {!!journey?.bonusXp && (
+          <div className="mt-2 text-center text-xs text-muted">{t('{n} XP of yours came from challenges, quests, battles and medals', { n: journey.bonusXp.toLocaleString() })}</div>
+        )}
 
-        {recent.length > 0 && (
+        {feed.length > 0 && (
           <>
             <div className="label mb-2 mt-6">{t('Recent XP')}</div>
             <div className="space-y-1.5">
-              {recent.map(({ w, r, up }) => (
-                <button key={w.id} onClick={() => nav(`/history/${w.id}`)} className="press cut-sm flex w-full items-center gap-3 bg-card px-3 py-2.5 text-left">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{w.name}</div>
-                    <div className="text-xs text-muted">{format(w.start, 'EEE d MMM')}</div>
+              {feed.map((x) =>
+                'a' in x ? (
+                  <div key={x.a.id} className="cut-sm flex w-full items-center gap-3 bg-card px-3 py-2.5">
+                    <Zap size={16} className="shrink-0 text-accent" fill="currentColor" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold">{awardText(x.a)}</div>
+                      <div className="text-xs text-muted">{format(x.a.at, 'EEE d MMM')}</div>
+                    </div>
+                    <span className="shrink-0 font-display font-bold text-accent">+{x.a.xp} XP</span>
                   </div>
-                  {up > 0 && <span className="grad shrink-0 rounded-full px-2 py-0.5 font-display text-[11px] font-bold">LVL {up}</span>}
-                  <span className="shrink-0 font-display font-bold text-accent">+{r.xp} XP</span>
-                  <ChevronRight size={16} className="shrink-0 text-muted" />
-                </button>
-              ))}
+                ) : (
+                <XpRow key={x.w.w.id} {...x.w} nav={nav} />
+                ),
+              )}
             </div>
           </>
         )}
       </div>
     </Page>
+  );
+}
+
+function XpRow({ w, r, up, nav }: { w: Workout; r: WorkoutReward; up: number; nav: (to: string) => void }) {
+  return (
+    <button onClick={() => nav(`/history/${w.id}`)} className="press cut-sm flex w-full items-center gap-3 bg-card px-3 py-2.5 text-left">
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold">{w.name}</div>
+        <div className="text-xs text-muted">{format(w.start, 'EEE d MMM')}</div>
+      </div>
+      {up > 0 && <span className="grad shrink-0 rounded-full px-2 py-0.5 font-display text-[11px] font-bold">LVL {up}</span>}
+      <span className="shrink-0 font-display font-bold text-accent">+{r.xp} XP</span>
+      <ChevronRight size={16} className="shrink-0 text-muted" />
+    </button>
   );
 }

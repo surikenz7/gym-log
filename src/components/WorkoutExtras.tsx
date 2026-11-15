@@ -44,7 +44,7 @@ export function PhotoStrip({ photos, onChange }: { photos: string[]; onChange?: 
         {photos.map((p, i) => (
           <motion.div key={i} className="relative shrink-0" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
             <button onClick={() => setView(p)} className="block overflow-hidden rounded-2xl">
-              <img src={p} alt="" className="h-36 w-28 object-cover" />
+              <img src={p} alt="" decoding="async" loading="lazy" className="h-36 w-28 object-cover" />
             </button>
             {onChange && (
               <button onClick={() => onChange(photos.filter((_, j) => j !== i))} className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-[#fff]">

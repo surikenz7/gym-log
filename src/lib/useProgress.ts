@@ -6,7 +6,7 @@ import { useSettings } from '../state/settings';
 import type { Workout } from '../types';
 import { typeOf, useLibrary } from './exercises';
 import { useAllWorkouts } from './hooks';
-import { computeJourney, type Journey } from './progress';
+import { computeJourney, withBonusXp, type Journey } from './progress';
 import { bodyweightTimeline, exerciseRanks, groupRanks, loadFactor, overallScore, type RankCtx } from './ranks';
 
 /** undefined while loading, null when sex or bodyweight hasn't been set yet. */
@@ -56,9 +56,11 @@ export function RankSync() {
   useEffect(() => {
     useRankStore.setState({ ctx, data: ctx && workouts ? computeRanks(workouts, ctx) : null, from: workouts ?? null, loading: ctx === undefined || !workouts });
   }, [ctx, workouts]);
+  const base = useMemo(() => (workouts ? computeJourney(workouts, typeOf) : null), [workouts]);
+  const xpLog = useSettings((s) => s.xpLog);
   useEffect(() => {
-    if (workouts) useJourneyStore.setState({ journey: computeJourney(workouts, typeOf) });
-  }, [workouts]);
+    if (base && workouts) useJourneyStore.setState({ journey: withBonusXp(base, workouts, xpLog ?? []) });
+  }, [base, xpLog]);
   return null;
 }
 

@@ -16,18 +16,20 @@ export async function moveExerciseHistory(fromId: string, toId: string) {
   if (fromId === toId) return 0;
   let n = 0;
   await db.transaction('rw', db.workouts, db.routines, async () => {
+    // one bulk write: putting workouts one by one took seconds with a long history
     const ws = await db.workouts.where('exerciseIds').equals(fromId).toArray();
     for (const w of ws) {
       for (const e of w.exercises) if (e.exerciseId === fromId) e.exerciseId = toId;
       w.exerciseIds = [...new Set(w.exercises.map((e) => e.exerciseId))];
-      await db.workouts.put(w);
-      n++;
     }
-    for (const r of await db.routines.toArray()) {
-      if (!r.exercises.some((e) => e.exerciseId === fromId)) continue;
+    await db.workouts.bulkPut(ws);
+    n = ws.length;
+    const rs = (await db.routines.toArray()).filter((r) => r.exercises.some((e) => e.exerciseId === fromId));
+    for (const r of rs) {
       for (const e of r.exercises) if (e.exerciseId === fromId) e.exerciseId = toId;
-      await db.routines.put({ ...r, updatedAt: Date.now() });
+      r.updatedAt = Date.now();
     }
+    await db.routines.bulkPut(rs);
   });
   const active = useWorkout.getState().active;
   if (active?.workout.exercises.some((e) => e.exerciseId === fromId))

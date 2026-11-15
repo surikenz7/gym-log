@@ -123,6 +123,8 @@ export interface Settings {
   decos?: string[];
   /** best overall rank score reached by finishing workouts; rank decorations follow it */
   rankPeak?: number;
+  /** XP from challenges, quests, battles and medals (see XpAward in lib/progress.ts) */
+  xpLog?: import('./lib/progress').XpAward[];
   /** used for strength ranks */
   sex?: 'male' | 'female' | null;
   theme: ThemeId;

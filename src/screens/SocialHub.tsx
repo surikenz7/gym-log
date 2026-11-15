@@ -1,6 +1,6 @@
 import { format, formatDistanceToNowStrict, isToday } from 'date-fns';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion';
-import { Bell, Camera, ChevronRight, Download, Flame, ImagePlus, Lock, MessageCircle, Palette, Search, Send, Trophy, UserCheck, UserPlus, Users } from 'lucide-react';
+import { Bell, Camera, ChevronRight, Download, Flame, ImagePlus, Lock, MessageCircle, Palette, Search, Send, Swords, Trophy, UserCheck, UserPlus, Users } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAccount } from '../cloud/account';
@@ -267,6 +267,10 @@ function ActivityTab() {
           ? t('commented on “{name}”: {text}', { name: i.workoutName ?? '', text: i.text ?? '' })
           : i.kind === 'quest'
             ? t('started a Friends Quest with you')
+            : i.kind === 'duel'
+              ? t('challenged you to a battle ⚔️')
+            : i.kind === 'duelAccepted'
+              ? t('accepted your battle. Game on!')
             : i.kind === 'story'
               ? t('liked your story')
             : i.kind === 'follow'
@@ -278,7 +282,7 @@ function ActivityTab() {
         ? `/u/${i.from}/w/${i.workoutId}`
         : (i.kind === 'like' || i.kind === 'comment') && i.workoutId
           ? `/history/${i.workoutId}`
-          : i.kind === 'quest'
+          : i.kind === 'quest' || i.kind === 'duel' || i.kind === 'duelAccepted'
             ? '/compete'
             : `/u/${i.from}`,
     );
@@ -302,7 +306,7 @@ function ActivityTab() {
               <b>@{i.nick}</b> {text(i)}
               <div className="text-xs text-muted">{formatDistanceToNowStrict(i.at, { addSuffix: true })}</div>
             </div>
-            <span className="text-xl">{{ tag: '🏋️', follow: '👋', accepted: '✅', like: '❤️', comment: '💬', quest: '🤝', story: '❤️' }[i.kind]}</span>
+            <span className="text-xl">{{ tag: '🏋️', follow: '👋', accepted: '✅', like: '❤️', comment: '💬', quest: '🤝', story: '❤️', duel: '⚔️', duelAccepted: '🔥' }[i.kind]}</span>
           </motion.button>
         ))}
       </div>
@@ -446,9 +450,14 @@ export function FriendProfile() {
                 {status === 'accepted' ? <UserCheck size={18} /> : <UserPlus size={18} />}
                 {status === 'accepted' ? t('Following') : status === 'pending' ? t('Requested') : p.private ? t('Request') : t('Follow')}
               </Button>
-              <Button variant="secondary" className="!px-5" onClick={() => nav(`/chat/${p.uid}`)}>
+              <Button variant="secondary" className="!px-4" onClick={() => nav(`/chat/${p.uid}`)}>
                 <MessageCircle size={18} /> {t('Message')}
               </Button>
+              {status === 'accepted' && (
+                <Button variant="secondary" className="!px-4" onClick={() => nav(`/compete?duel=${p.uid}`)}>
+                  <Swords size={18} /> {t('Battle')}
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -737,7 +746,7 @@ export function Chat() {
           );
         })}
       </div>
-      <div className="flex items-end gap-2 border-t border-line bg-bg/90 px-3 pt-2 backdrop-blur-xl" style={{ paddingBottom: 'max(var(--sab), 10px)' }}>
+      <div className="flex items-end gap-2 border-t border-line bg-bg/95 px-3 pt-2" style={{ paddingBottom: 'max(var(--sab), 10px)' }}>
         <button onClick={() => cam.current?.click()} disabled={sending} className="press grad flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('Send a snap')}>
           {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Camera size={20} />}
         </button>

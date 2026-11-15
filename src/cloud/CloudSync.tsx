@@ -4,11 +4,14 @@ import { DECORATIONS } from '../lib/decorations';
 import { fairness, leagueSummary, questStats } from '../lib/compete';
 import { getExercise, typeOf } from '../lib/exercises';
 import { useAllWorkouts } from '../lib/hooks';
-import { levelFromXp, levelTitle } from '../lib/progress';
+import { levelFromXp, levelTitle, xpBetween, type Journey, type XpAward } from '../lib/progress';
+import { addDays, addMonths, startOfMonth } from 'date-fns';
+import { monthId, weekId, weekStart } from '../lib/compete';
 import { useJourney, useLatestBodyweight, useRanks } from '../lib/useProgress';
 import { useSettings } from '../state/settings';
 import { afterDedupe, initAccount, requestSync, useAccount } from './account';
 import { dedupeLocal, dedupeTotal } from './dedupe';
+import { trackChanges } from './sync';
 
 let dirty: (() => void) | null = null;
 let hooked = false;
@@ -17,6 +20,7 @@ let hooked = false;
 function hookTables() {
   if (hooked) return;
   hooked = true;
+  trackChanges();
   for (const t of [db.workouts, db.routines, db.folders, db.exercises, db.measures]) {
     t.hook('creating', () => void dirty?.());
     t.hook('updating', () => void dirty?.());
@@ -25,6 +29,16 @@ function hookTables() {
   // of the key-value table only the settings are synced (not the running workout or sync state)
   db.kv.hook('creating', (key) => void (key === KV_SETTINGS && dirty?.()));
   db.kv.hook('updating', (_m, key) => void (key === KV_SETTINGS && dirty?.()));
+}
+
+/** XP earned this week and this month, as published on the profile. */
+function xpPeriods(j: Journey, ws: Parameters<typeof xpBetween>[1], log: XpAward[], now = new Date()) {
+  const w0 = weekStart(now);
+  const m0 = startOfMonth(now);
+  return {
+    xpw: { id: weekId(w0), v: xpBetween(j, ws, log, +w0, +addDays(w0, 7)) },
+    xpm: { id: monthId(m0), v: xpBetween(j, ws, log, +m0, +addMonths(m0, 1)) },
+  };
 }
 
 /** Keeps the account restored and the cloud copy up to date (a few seconds after each change). */
@@ -72,8 +86,10 @@ export function CloudSync() {
       golds: (settings.medals ?? []).filter((m) => m.place === 1).length,
       // Friends Quests: this week and an average week, so a partner can see progress and fair goals
       ...questStats(workouts ?? [], { typeOf, muscleOf: (id) => getExercise(id).muscle }),
+      // XP this week / month (workouts + challenges, quests, battles): the league's XP table
+      ...xpPeriods(journey, workouts ?? [], settings.xpLog ?? []),
     };
-  }, [journey, ranks?.overall, nick, settings.avatar, settings.deco, settings.theme, settings.decos, settings.privateProfile, workouts, bw, settings.sex, settings.medals]);
+  }, [journey, ranks?.overall, nick, settings.avatar, settings.deco, settings.theme, settings.decos, settings.privateProfile, workouts, bw, settings.sex, settings.medals, settings.xpLog]);
 
   useEffect(() => {
     if (status !== 'signedIn') return;

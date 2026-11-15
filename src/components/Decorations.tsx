@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { usePausable } from '../lib/animPause';
 
 /*
  * Avatar decorations (Discord-style). Every design is drawn in a coordinate system centred on the
@@ -670,11 +671,15 @@ export const DECO_ART: Record<string, Art> = {
 /** Draws a decoration around an avatar of `size` px. */
 export function DecorationArt({ id, size }: { id: string | null | undefined; size: number }) {
   const uid = useId().replace(/:/g, '');
+  const ref = useRef<SVGSVGElement>(null);
   const art = id ? DECO_ART[id] : null;
+  // decorations animate on the main thread: they pause while scrolling and off screen
+  usePausable(ref, !!art);
   if (!art) return null;
   const box = size * 1.36;
   return (
     <svg
+      ref={ref}
       className="pointer-events-none absolute"
       width={box}
       height={box}

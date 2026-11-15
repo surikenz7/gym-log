@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
+import { usePausable } from '../lib/animPause';
 import { tierIndex, TIERS } from '../lib/ranks';
 import { useExerciseScore } from '../lib/useProgress';
 import { t } from '../i18n';
@@ -60,8 +60,12 @@ function Laurel({ fill }: { fill: string }) {
  * Original rank emblem — gets more elaborate with each tier: chevrons → stars → gem → crown → bolt → laurel.
  * `score` null = unranked.
  */
-export function RankBadge({ score, size = 48, shine = true }: { score: number | null; size?: number; shine?: boolean }) {
+export function RankBadge({ score, size = 48, shine: wantShine = true }: { score: number | null; size?: number; shine?: boolean }) {
   const uid = useId().replace(/:/g, '');
+  // the sweeping shine is drawn every frame, so only big badges get it (and it pauses while scrolling)
+  const shine = wantShine && size >= 56;
+  const ref = useRef<SVGSVGElement>(null);
+  usePausable(ref, shine && score != null && tierIndex(score) >= 3);
   if (score == null) {
     return (
       <svg width={size} height={size} viewBox="0 0 120 120" className="shrink-0">
@@ -75,10 +79,10 @@ export function RankBadge({ score, size = 48, shine = true }: { score: number | 
   const i = tierIndex(score);
   const [light, base, dark] = TIERS[i].c;
   const g = (n: string) => `${n}${uid}`;
-  const glow = i >= 5 ? `drop-shadow(0 0 ${Math.max(2, size / 9)}px ${base}99)` : undefined;
+  const glow = i >= 5 && size >= 40 ? `drop-shadow(0 0 ${Math.max(2, size / 9)}px ${base}99)` : undefined;
 
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" className="shrink-0 overflow-visible" style={{ filter: glow }}>
+    <svg ref={ref} width={size} height={size} viewBox="0 0 120 120" className="shrink-0 overflow-visible" style={{ filter: glow }}>
       <defs>
         <linearGradient id={g('m')} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={light} />
@@ -160,11 +164,11 @@ export function TierBar({ score, className = '' }: { score: number; className?: 
   );
 }
 
-/** Spinning light rays behind a big badge. */
+/** Spinning light rays behind a big badge (a CSS animation, so the GPU turns it). */
 export function Rays({ color, size }: { color: string; size: number }) {
   return (
-    <motion.div
-      className="absolute rounded-full"
+    <div
+      className="spin-slow absolute rounded-full"
       style={{
         width: size,
         height: size,
@@ -172,8 +176,6 @@ export function Rays({ color, size }: { color: string; size: number }) {
         maskImage: 'radial-gradient(circle, black 20%, transparent 68%)',
         WebkitMaskImage: 'radial-gradient(circle, black 20%, transparent 68%)',
       }}
-      animate={{ rotate: 360 }}
-      transition={{ duration: 24, repeat: Infinity, ease: 'linear' }}
     />
   );
 }

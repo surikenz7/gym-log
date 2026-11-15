@@ -3,17 +3,19 @@ import { create } from 'zustand';
 import { useSettings } from '../state/settings';
 import type { Workout } from '../types';
 import { useAccount } from './account';
-import { unread, type Chat, type Follower, type InboxItem, type Quest } from './social';
+import { unread, type Chat, type Duel, type Follower, type InboxItem, type Quest } from './social';
 
 interface SocialState {
   chats: Chat[];
   followers: Follower[];
   inbox: InboxItem[];
   quests: Quest[];
+  /** 1-on-1 battles (see social.ts) */
+  duels: Duel[];
 }
 
 /** Live friends / requests / messages / activity for the signed-in user. */
-export const useSocial = create<SocialState>(() => ({ chats: [], followers: [], inbox: [], quests: [] }));
+export const useSocial = create<SocialState>(() => ({ chats: [], followers: [], inbox: [], quests: [], duels: [] }));
 
 export function useBadges() {
   const uid = useAccount((a) => a.uid);
@@ -30,7 +32,7 @@ export function SocialSync() {
   useEffect(() => {
     resetBannerState();
     if (status !== 'signedIn' || !uid) {
-      useSocial.setState({ chats: [], followers: [], inbox: [], quests: [] });
+      useSocial.setState({ chats: [], followers: [], inbox: [], quests: [], duels: [] });
       return;
     }
     let stops: (() => void)[] = [];
@@ -46,8 +48,11 @@ export function SocialSync() {
           useSocial.setState({ followers: rows.map(({ id, ...r }) => ({ uid: id, ...r })).sort((a, b) => b.at - a.at) }),
         ),
         s.watchCollection<Omit<InboxItem, 'id'>>(['users', uid, 'inbox'], (rows) => useSocial.setState({ inbox: rows.sort((a, b) => b.at - a.at).slice(0, 60) })),
-        s.watchQuests(uid, (quests) => {
-          useSocial.setState({ quests });
+        s.watchQuests(uid, (all) => {
+          // battles share the collection with Friends Quests
+          const isDuel = (q: object) => (q as { type?: string }).type === 'duel';
+          const quests = all.filter((q) => !isDuel(q));
+          useSocial.setState({ quests, duels: all.filter(isDuel) as unknown as Duel[] });
           // completed Friends Quests count towards the Dynamic Duo decoration
           const done = quests.filter((q) => q.done).length;
           const st = useSettings.getState();
