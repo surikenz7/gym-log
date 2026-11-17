@@ -6,6 +6,7 @@ import { Onboarding, useOnboarding, type OnboardingStart } from './screens/Onboa
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { TabPager } from './components/TabPager';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { IS_NATIVE, isStandalone } from './lib/platform';
 import { DialogHost, Portal, spring, ToastHost } from './components/ui';
 import { Dock, DOCK_TABS } from './components/Dock';
 import { RankSync } from './lib/useProgress';
@@ -121,7 +122,7 @@ function UpdatePrompt() {
 }
 
 function InstallHint() {
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone;
+  const standalone = isStandalone();
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const [dismissed, setDismissed] = useState(() => {
     try {
@@ -242,7 +243,8 @@ export default function App() {
       <MessageBanner />
       <DialogHost />
       <ToastHost />
-      <UpdatePrompt />
+      {/* the store app is updated through the store */}
+      {!IS_NATIVE && <UpdatePrompt />}
     </div>
     </MotionConfig>
   );

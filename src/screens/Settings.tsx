@@ -20,6 +20,7 @@ import { disablePush, enablePush, pushConfigured, pushState, type PushState } fr
 import { unlockDecoration } from './Decorations';
 import { DECORATIONS } from '../lib/decorations';
 import { haptic } from '../lib/haptics';
+import { IS_NATIVE, isStandalone } from '../lib/platform';
 import { fanfare } from '../lib/sound';
 import { confirmDialog, toast } from '../state/dialog';
 import { useSettings } from '../state/settings';
@@ -102,7 +103,7 @@ function NotificationsSection() {
       ? t('On iPhone, notifications work in the app added to the Home Screen (Share → Add to Home Screen, iOS 16.4+).')
       : state === 'denied'
         ? t('Notifications are blocked — allow them in iPhone Settings → Notifications → Gym Log.')
-        : !pushConfigured
+        : !pushConfigured || IS_NATIVE
           ? t('New messages pop up as a banner while the app is open.')
           : t('Get a notification for every new message, even when the app is closed.');
   const toggle = async (on: boolean) => {
@@ -165,7 +166,7 @@ export function Settings() {
   };
   const bw = useLatestBodyweight();
   const [storage, setStorage] = useState<{ persisted: boolean; usage: number } | null>(null);
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone;
+  const standalone = isStandalone();
 
   useEffect(() => {
     void (async () => {

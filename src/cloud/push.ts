@@ -1,5 +1,6 @@
 import { firebase } from './firebase';
 import { PUSH_URL, VAPID_PUBLIC } from './config';
+import { IS_NATIVE, isStandalone } from '../lib/platform';
 
 /*
  * Push notifications for new messages, also when the app is closed.
@@ -12,11 +13,12 @@ export type PushState = 'on' | 'off' | 'denied' | 'needs-install' | 'unsupported
 
 export const pushConfigured = !!PUSH_URL;
 
-const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
 export async function pushState(): Promise<PushState> {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return isIos() && !standalone() ? 'needs-install' : 'unsupported';
+  // the store app gets native push (APNs / FCM) in a later step; until then: in-app banners
+  if (IS_NATIVE) return 'unsupported';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return isIos() && !isStandalone() ? 'needs-install' : 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();

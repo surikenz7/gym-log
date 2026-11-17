@@ -6,6 +6,7 @@ import { ExerciseThumb, muscleColor } from '../components/ExerciseImage';
 import { Button, Header, Page } from '../components/ui';
 import { getExercise } from '../lib/exercises';
 import { haptic } from '../lib/haptics';
+import { isStandalone } from '../lib/platform';
 import { decodeRoutine, routineLink, saveSharedRoutine } from '../lib/share';
 import { toast } from '../state/dialog';
 import type { Exercise } from '../types';
@@ -13,7 +14,6 @@ import { t } from '../i18n';
 
 type Packed = NonNullable<Awaited<ReturnType<typeof decodeRoutine>>>;
 
-const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone;
 
 /** Preview of a routine someone shared by link, with "Save to my routines". */
 export function SharedRoutine() {
@@ -38,7 +38,7 @@ export function SharedRoutine() {
   };
   const sets = p.e.reduce((n, e) => n + e.s.length, 0);
   // On iPhone a link opens in Safari, which has separate storage from the Home Screen app
-  const inSafari = !standalone() && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const inSafari = !isStandalone() && /iPhone|iPad|iPod/.test(navigator.userAgent);
 
   const save = async () => {
     const r = await saveSharedRoutine(p);

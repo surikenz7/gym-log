@@ -10,6 +10,7 @@ import { loadActiveWorkout } from './state/workout';
 import { useLibrary } from './lib/exercises';
 import { unlockAudio } from './lib/sound';
 import { startOrientationLock } from './lib/orientation';
+import { IS_NATIVE } from './lib/platform';
 // every subset (latin-ext for Czech/Polish…, cyrillic for Ukrainian) — each is only downloaded when a page needs it
 import '@fontsource/oswald/500.css';
 import '@fontsource/oswald/600.css';
@@ -27,7 +28,8 @@ import '@fontsource/jetbrains-mono/700.css';
 import './index.css';
 
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
-startOrientationLock();
+// the store app is locked to portrait by the system; the web app needs the counter-rotation trick
+if (!IS_NATIVE) startOrientationLock();
 
 void navigator.storage?.persist?.();
 // drop the old image cache that held opaque responses (each counted as ~7 MB of quota)

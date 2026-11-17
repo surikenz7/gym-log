@@ -7,14 +7,23 @@ import pkg from './package.json';
  * Where the app lives: GitHub Pages serves it under /gym-log/, hosts with their own
  * (sub)domain — Netlify, Vercel, Cloudflare Pages — at the root. BASE_PATH overrides.
  */
-const base = process.env.BASE_PATH ?? (process.env.NETLIFY || process.env.VERCEL || process.env.CF_PAGES ? '/' : '/gym-log/');
+const webBase = process.env.BASE_PATH ?? (process.env.NETLIFY || process.env.VERCEL || process.env.CF_PAGES ? '/' : '/gym-log/');
 
-export default defineConfig({
+/**
+ * `vite build --mode app` (npm run build:app) makes the store-app bundle for Capacitor: relative
+ * paths, no service worker (the files ship inside the app), output in dist-app/. The website
+ * build (`npm run build`) is unaffected.
+ */
+export default defineConfig(({ mode }) => {
+  const native = mode === 'app';
+  const base = native ? './' : webBase;
+  return {
   base,
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __NATIVE__: JSON.stringify(native) },
   plugins: [
     react(),
     VitePWA({
+      disable: native,
       registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       manifest: {
@@ -57,6 +66,7 @@ export default defineConfig({
       },
     }),
   ],
-  build: { chunkSizeWarningLimit: 1500 },
+  build: { chunkSizeWarningLimit: 1500, ...(native ? { outDir: 'dist-app' } : {}) },
   test: { environment: 'node' },
+  };
 });
