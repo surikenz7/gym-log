@@ -4,6 +4,9 @@ dist-app
 dev-dist
 scripts/raw-exercises.json
 *.local
+# Android Studio / IntelliJ project settings (per computer)
+.idea/
+android/.idea/
 
 # Web Push private key (set as a Worker secret)
 push-worker/.vapid-private.json
