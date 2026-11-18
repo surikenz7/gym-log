@@ -4,8 +4,9 @@
 
 :root {
   color-scheme: dark;
-  --sat: env(safe-area-inset-top);
-  --sab: env(safe-area-inset-bottom);
+  /* the Android app injects --safe-area-inset-* (older Android WebViews report env() as 0) */
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top));
+  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom));
   /* colours (overwritten by src/lib/theme.ts) */
   --accent: 229 38 45;
   --accent2: 255 122 26;

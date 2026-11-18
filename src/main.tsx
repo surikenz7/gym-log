@@ -30,6 +30,8 @@ import './index.css';
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
 // the store app is locked to portrait by the system; the web app needs the counter-rotation trick
 if (!IS_NATIVE) startOrientationLock();
+// store app: status bar + Android back button (not included in the website build)
+if (IS_NATIVE) void import('./native/app').then((m) => m.initNative());
 
 void navigator.storage?.persist?.();
 // drop the old image cache that held opaque responses (each counted as ~7 MB of quota)

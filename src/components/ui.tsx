@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { useBackClose } from '../lib/backStack';
 import { useRotated } from '../lib/orientation';
 import { useDialog, useToast } from '../state/dialog';
 
@@ -78,6 +79,7 @@ export function Sheet({
 }) {
   const controls = useDragControls();
   const rotated = useRotated();
+  useBackClose(open, onClose);
   return (
     <Portal>
       <AnimatePresence>

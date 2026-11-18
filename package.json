@@ -7,11 +7,16 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:app": "tsc -b && vite build --mode app",
+    "android": "npm run build:app && cap sync android",
     "preview": "vite preview",
     "test": "vitest run",
     "exercises": "node scripts/build-exercises.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/splash-screen": "^8.0.2",
     "@fontsource/anton": "^5.3.0",
     "@fontsource/black-ops-one": "^5.3.0",
     "@fontsource/exo-2": "^5.3.0",
@@ -33,6 +38,7 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.2",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
