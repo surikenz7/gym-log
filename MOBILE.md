@@ -21,6 +21,19 @@ website that code is removed at build time, so the website can't be affected by 
 
 After changing app code: run `npm run android` again, then ▶ Run.
 
+## What the app adds over the website
+
+- **Lock-screen workout:** a notification with a live clock. It counts up during the workout and down during rest; Android 16 can promote it to a Live Update. When the rest ends with the app in the background, an alarm posts "Rest complete".
+  - Native code: `android/app/src/main/java/io/github/surikenz7/gymlog/`
+  - App side: `src/native/live.ts`
+  - Needs "Alarms & reminders" (Android 12+) to be on time. The first workout asks for it once; there's also a row in Settings.
+- **Real vibration:** `@capacitor/haptics`, via `src/lib/haptics.ts`.
+- **Backups:** `src/native/backup.ts`.
+  - "Export backup" opens the system share sheet.
+  - An automatic backup is saved after every workout (and daily) to `Documents/Gym Log`. Empty or much smaller backups never replace a good one.
+  - If the app starts with an empty history and finds a backup, it offers to restore it. After a reinstall, Android only lets the app open the old files through the file picker, and the app asks for that.
+- **Exercise images offline:** `src/lib/imgCache.ts` copies every image shown into Cache Storage.
+
 ## Icons
 
 `node scripts/android-icons.mjs` redraws the Android launcher icons and splash images.

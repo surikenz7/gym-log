@@ -10,6 +10,7 @@ import { P9 } from './part9';
 import { P10 } from './part10';
 import { P11 } from './part11';
 import { P12 } from './part12';
+import { P13 } from './part13';
 
 /** English text → [cs, sk, pl, de, es, fr, it, pt, uk] */
-export const STRINGS: Record<string, string[]> = { ...P1, ...P2, ...P3, ...P4, ...P5, ...P6, ...P7, ...P8, ...P9, ...P10, ...P11, ...P12 };
+export const STRINGS: Record<string, string[]> = { ...P1, ...P2, ...P3, ...P4, ...P5, ...P6, ...P7, ...P8, ...P9, ...P10, ...P11, ...P12, ...P13 };

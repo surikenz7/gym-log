@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Dumbbell } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { imageUrl } from '../lib/exercises';
+import { useCachedImg } from '../lib/imgCache';
 import type { Exercise } from '../types';
 
 const MUSCLE_COLORS: Record<string, string> = {
@@ -28,16 +29,29 @@ export function ExerciseThumb({ ex, size = 44 }: { ex: Exercise; size?: number }
       </div>
     );
   }
+  return <Thumb url={imageUrl(ex.img, 0)} style={style} onFail={() => setFailed(true)} />;
+}
+
+function Thumb({ url, style, onFail }: { url: string; style: { width: number; height: number }; onFail: () => void }) {
+  const img = useCachedImg(url, onFail);
+  return <img crossOrigin="anonymous" {...img} loading="lazy" decoding="async" alt="" className="shrink-0 rounded-full bg-[#fff] object-cover" style={style} />;
+}
+
+function DemoFrame({ url, visible, onLoaded }: { url: string; visible: boolean; onLoaded: () => void }) {
+  const img = useCachedImg(url);
   return (
-    <img
+    <motion.img
       crossOrigin="anonymous"
-      src={imageUrl(ex.img, 0)}
-      loading="lazy"
-      decoding="async"
+      src={img.src}
+      onError={img.onError}
       alt=""
-      onError={() => setFailed(true)}
-      className="shrink-0 rounded-full bg-[#fff] object-cover"
-      style={style}
+      onLoad={() => {
+        img.onLoad();
+        onLoaded();
+      }}
+      className="absolute inset-0 h-full w-full object-contain"
+      animate={{ opacity: visible ? 1 : 0 }}
+      transition={{ duration: 0.45, ease: 'easeInOut' }}
     />
   );
 }
@@ -61,16 +75,7 @@ export function ExerciseDemo({ ex }: { ex: Exercise }) {
     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#fff]">
       {loaded < 2 && <div className="absolute inset-0 animate-pulse bg-card2" />}
       {([0, 1] as const).map((f) => (
-        <motion.img
-          crossOrigin="anonymous"
-          key={f}
-          src={imageUrl(ex.img!, f)}
-          alt=""
-          onLoad={() => setLoaded((n) => n + 1)}
-          className="absolute inset-0 h-full w-full object-contain"
-          animate={{ opacity: frame === f ? 1 : 0 }}
-          transition={{ duration: 0.45, ease: 'easeInOut' }}
-        />
+        <DemoFrame key={f} url={imageUrl(ex.img!, f)} visible={frame === f} onLoaded={() => setLoaded((n) => n + 1)} />
       ))}
     </div>
   );

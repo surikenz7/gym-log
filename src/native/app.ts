@@ -6,10 +6,13 @@ import { closeTopSheet } from '../lib/backStack';
 import { useDialog } from '../state/dialog';
 import { useSettings } from '../state/settings';
 import { useWorkout } from '../state/workout';
+import { initAutoBackup } from './backup';
+import { initLiveWorkout } from './live';
 
 /*
  * Store-app only (loaded from main.tsx when IS_NATIVE; never part of the website bundle):
- * status bar colours that follow the theme, and the Android back button.
+ * status bar colours that follow the theme, the Android back button, the workout on the lock
+ * screen and automatic backups.
  */
 
 function syncStatusBar() {
@@ -41,4 +44,6 @@ function backButton() {
 export function initNative() {
   syncStatusBar();
   backButton();
+  initLiveWorkout();
+  initAutoBackup();
 }

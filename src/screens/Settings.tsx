@@ -131,6 +131,56 @@ function NotificationsSection() {
   );
 }
 
+/** Store app (Android 12+): "Alarms & reminders", so the rest alert isn't late. Re-checked when you come back. */
+function ExactAlarmRow() {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    const check = () => void import('../native/live').then((l) => l.exactAlarmsAllowed()).then(setAllowed);
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
+  if (allowed === null) return null;
+  return (
+    <Row label={t('Rest alerts on the second')} onClick={allowed ? undefined : () => void import('../native/live').then((l) => l.openExactAlarmSettings())}>
+      <span className={`text-sm ${allowed ? 'text-muted' : 'font-semibold text-accent'}`}>{allowed ? t('On') : t('Allow')}</span>
+    </Row>
+  );
+}
+
+/** Store app: the automatic backup file (src/native/backup.ts). Tap = back up now. */
+function AutoBackupRow() {
+  const on = useSettings((s) => s.autoBackup !== false);
+  const update = useSettings((s) => s.update);
+  const [info, setInfo] = useState<{ at: number; where: string } | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => void import('../native/backup').then((b) => b.lastAutoBackup()).then((i) => setInfo(i ?? null)), []);
+  const now = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await (await import('../native/backup')).autoBackupNow();
+    setBusy(false);
+    if (r) {
+      setInfo(r);
+      haptic('success');
+      toast(t('Backup saved to {where}', { where: r.where === 'app storage' ? t('app storage') : r.where }));
+    } else toast(t('Couldn’t save the backup'));
+  };
+  const when = info ? `${new Date(info.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${new Date(info.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : t('Not yet');
+  return (
+    <>
+      <Row label={t('Automatic backup')} icon={<Shield size={20} />}>
+        <Toggle on={on} onChange={(autoBackup) => update({ autoBackup })} />
+      </Row>
+      {on && (
+        <Row label={busy ? t('Saving…') : t('Last backup')} onClick={() => void now()}>
+          <span className="text-sm text-muted">{info === undefined ? '…' : when}</span>
+        </Row>
+      )}
+    </>
+  );
+}
+
 /** Tiny screen-size readout — helps when fixing layout issues on a specific iPhone. */
 function ScreenInfo() {
   const [info, setInfo] = useState('');
@@ -252,7 +302,14 @@ export function Settings() {
           </Row>
         </Section>
 
-        <Section title={t('Workout')} foot={t('The rest timer plays a sound when it’s done while the app is open. Vibration works on iOS 18 and newer.')}>
+        <Section
+          title={t('Workout')}
+          foot={
+            IS_NATIVE
+              ? t('Your workout and rest timer stay on the lock screen, and you get an alert when the rest is over, even with the phone locked.')
+              : t('The rest timer plays a sound when it’s done while the app is open. Vibration works on iOS 18 and newer.')
+          }
+        >
           <Row label={t('Default rest timer')}>
             <select value={s.defaultRest} onChange={(e) => s.update({ defaultRest: Number(e.target.value) })} className="appearance-none rounded-lg bg-card2 px-3 py-1.5 text-sm font-semibold outline-none">
               {REST_OPTIONS.map((r) => (
@@ -265,6 +322,12 @@ export function Settings() {
           <Row label={t('Rest timer sound')}>
             <Toggle on={s.sound} onChange={(sound) => s.update({ sound })} />
           </Row>
+          {IS_NATIVE && (
+            <Row label={t('Workout on lock screen')}>
+              <Toggle on={s.lockScreen !== false} onChange={(lockScreen) => s.update({ lockScreen })} />
+            </Row>
+          )}
+          {IS_NATIVE && s.lockScreen !== false && <ExactAlarmRow />}
           <Row label={t('Keep screen on during workout')}>
             <Toggle on={s.keepAwake} onChange={(keepAwake) => s.update({ keepAwake })} />
           </Row>
@@ -279,7 +342,15 @@ export function Settings() {
           </Row>
         </Section>
 
-        <Section title={t('Data')} foot={t('Everything is stored only on this phone. Export a backup now and then (e.g. to iCloud Drive) so you never lose your history.')}>
+        <Section
+          title={t('Data')}
+          foot={
+            IS_NATIVE
+              ? t('After every workout the app saves a backup file to Documents/Gym Log on this phone. Export one now and then to Google Drive or iCloud too, in case you lose the phone.')
+              : t('Everything is stored only on this phone. Export a backup now and then (e.g. to iCloud Drive) so you never lose your history.')
+          }
+        >
+          {IS_NATIVE && <AutoBackupRow />}
           <Row label={t('Export backup')} icon={<Download size={20} />} onClick={() => exportBackup().catch((e) => toast(String(e.message ?? e)))} />
           <Row label={t('Restore from backup')} icon={<Upload size={20} />} onClick={() => fileRef.current?.click()} />
           <Row label={t('Import from Hevy (CSV)')} icon={<Upload size={20} />} onClick={() => nav('/import/hevy')}>
@@ -289,7 +360,8 @@ export function Settings() {
         <input
           ref={fileRef}
           type="file"
-          accept=".json,application/json"
+          // Android's picker often greys out .json files it doesn't know; the content is checked anyway
+          accept={IS_NATIVE ? undefined : '.json,application/json'}
           className="hidden"
           onChange={async (e) => {
             const f = e.target.files?.[0];

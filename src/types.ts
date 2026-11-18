@@ -154,6 +154,10 @@ export interface Settings {
   motto?: string;
   /** confetti and fanfare sounds */
   celebrations?: boolean;
+  /** store app: the running workout + rest timer on the lock screen (default on) */
+  lockScreen?: boolean;
+  /** store app: automatic backup file after workouts (default on) */
+  autoBackup?: boolean;
   /** calmer UI: fewer and shorter animations */
   reduceMotion?: boolean;
   /** profile needs approval to follow */
