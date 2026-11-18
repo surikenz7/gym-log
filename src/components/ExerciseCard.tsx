@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Link2, MoreHorizontal, Plus, Timer } from 'lucide-react';
+import { Info, Link2, MoreHorizontal, Plus, Timer } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useExercise } from '../lib/exercises';
 import { haptic } from '../lib/haptics';
 import { useHistoryBests, useHistoryRank, usePreviousSets } from '../lib/hooks';
-import { setScore, tierIndex, tierOf } from '../lib/ranks';
+import { setScore, STANDARDS, tierIndex, tierOf } from '../lib/ranks';
 import { fanfare } from '../lib/sound';
 import { useExerciseScore } from '../lib/useProgress';
 import { livePRs, PR_LABELS } from '../lib/stats';
@@ -20,7 +20,13 @@ import { gridCols, SET_TYPE_STYLE, SetRow, type EditorMode, type SetRowHandle } 
 import { Sheet, SheetItem } from './ui';
 import { t } from '../i18n';
 
-export const REST_OPTIONS = [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300];
+/** A ranked lift (weight × reps) with a set past the 30-rep limit of the rank estimate. */
+function overRepCap(wex: WExercise) {
+  const metric = STANDARDS[wex.exerciseId]?.metric;
+  return (metric === 'kg' || metric === 'bw') && wex.sets.some((s) => s.type !== 'warmup' && (s.reps ?? 0) > 30);
+}
+
+export const REST_OPTIONS =[0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300];
 
 interface Props {
   wex: WExercise;
@@ -166,6 +172,14 @@ export function ExerciseCard({ wex, mode, excludeWorkoutId, supersetColor, onCha
           />
         ))}
       </AnimatePresence>
+
+      {/* ranks estimate a one-rep max, which means nothing past 30 reps: say so instead of silently showing no rank */}
+      {mode !== 'routine' && overRepCap(wex) && (
+        <div className="flex items-center gap-1.5 px-4 pt-2 text-xs text-muted">
+          <Info size={13} className="shrink-0" />
+          {t('Sets over 30 reps don’t count for your rank.')}
+        </div>
+      )}
 
       <div className="px-4 pt-2">
         <button

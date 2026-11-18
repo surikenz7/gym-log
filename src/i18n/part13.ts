@@ -62,6 +62,17 @@ export const P13: Record<string, string[]> = {
     'Para o temporizador te avisar na hora certa com o telemóvel bloqueado, ativa «Alarmes e lembretes» para o Gym Log no ecrã seguinte.',
     'Щоб таймер відпочинку сповіщав вчасно навіть на заблокованому телефоні, увімкни для Gym Log «Будильники й нагадування» на наступному екрані.',
   ],
+  'Sets over 30 reps don’t count for your rank.': [
+    'Série nad 30 opakování se do ranku nepočítají.',
+    'Série nad 30 opakovaní sa do ranku nepočítajú.',
+    'Serie powyżej 30 powtórzeń nie liczą się do rangi.',
+    'Sätze über 30 Wiederholungen zählen nicht für deinen Rang.',
+    'Las series de más de 30 repeticiones no cuentan para tu rango.',
+    'Les séries de plus de 30 répétitions ne comptent pas pour ton rang.',
+    'Le serie oltre le 30 ripetizioni non contano per il tuo rango.',
+    'Séries com mais de 30 repetições não contam para o teu rank.',
+    'Підходи понад 30 повторень не зараховуються до рангу.',
+  ],
   'Couldn’t save the backup': ['Zálohu se nepodařilo uložit', 'Zálohu sa nepodarilo uložiť', 'Nie udało się zapisać kopii', 'Backup konnte nicht gespeichert werden', 'No se pudo guardar la copia', 'Impossible d’enregistrer la sauvegarde', 'Impossibile salvare il backup', 'Não foi possível guardar a cópia', 'Не вдалося зберегти копію'],
   'After every workout the app saves a backup file to Documents/Gym Log on this phone. Export one now and then to Google Drive or iCloud too, in case you lose the phone.': [
     'Po každém tréninku aplikace uloží záložní soubor do Dokumenty/Gym Log v telefonu. Občas ho vyexportuj i na Google Disk nebo iCloud pro případ ztráty telefonu.',
