@@ -10,6 +10,8 @@ import { RankBadge, TierName } from '../components/RankBadge';
 import { Avatar } from '../components/WorkoutFeed';
 import { Header, Page, Sheet } from '../components/ui';
 import { t } from '../i18n';
+import { YearCard } from '../components/YearBits';
+import { EventCard } from '../components/EventBits';
 import {
   daysLeft,
   DUEL_KINDS,
@@ -971,6 +973,8 @@ export function Compete() {
       />
       <div className="space-y-3 px-4 pb-10">
         <StatusCard ws={ws} />
+        <EventCard />
+        <YearCard wide />
 
         {signedIn && <Battles friends={friends} cur={cur} s={settings} />}
 

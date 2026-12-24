@@ -10,7 +10,7 @@ import { useExerciseScore } from '../lib/useProgress';
 import { livePRs, PR_LABELS } from '../lib/stats';
 import { FIELDS, fieldHeader, fmtDurationLong } from '../lib/units';
 import { toast } from '../state/dialog';
-import { useSettings } from '../state/settings';
+import { useQuietSettings } from '../state/settings';
 import { newSet } from '../state/workout';
 import type { WExercise, WSet } from '../types';
 import { ExerciseThumb } from './ExerciseImage';
@@ -41,7 +41,7 @@ interface Props {
 
 export function ExerciseCard({ wex, mode, excludeWorkoutId, supersetColor, onChange, onSetDone, onMenu, onOpenInfo }: Props) {
   const ex = useExercise(wex.exerciseId);
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const prev = usePreviousSets(wex.exerciseId, excludeWorkoutId);
   const historyBests = useHistoryBests(wex.exerciseId, ex.type, mode === 'active' ? excludeWorkoutId : undefined);
   const prs = useMemo(() => (mode === 'active' && historyBests ? livePRs(wex.sets, historyBests, ex.type) : new Map()), [mode, historyBests, wex.sets, ex.type]);
@@ -50,7 +50,7 @@ export function ExerciseCard({ wex, mode, excludeWorkoutId, supersetColor, onCha
     if (!rank.ctx) return null;
     const bw = rank.ctx.bwAt(Date.now());
     const factor = rank.ctx.factor ? rank.ctx.factor(wex.exerciseId) : 1;
-    const best = Math.max(0, ...sets.filter((s) => s.done).map((s) => setScore(wex.exerciseId, s, bw, rank.ctx!.sex, factor)));
+    const best = Math.max(0, ...sets.filter((s) => s.done).map((s) => setScore(wex.exerciseId, s, bw, rank.ctx!.sex, factor, rank.ctx!.ageF ?? 1)));
     return best || null;
   };
   const liveScore = mode === 'active' ? scoreOf(wex.sets) : null;

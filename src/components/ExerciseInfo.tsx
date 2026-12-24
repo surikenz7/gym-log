@@ -8,7 +8,7 @@ import { db } from '../db/db';
 import { getExercise, getInstructions, useExercise } from '../lib/exercises';
 import { bestSessionVolume, exerciseBests, exerciseSessions, PR_LABELS, repRecords, type PRKind, type SessionPoint } from '../lib/stats';
 import { distLabel, distTo, fmtDuration, fmtNum, fmtSet, isShortDistance, kgTo, round, TYPE_LABELS } from '../lib/units';
-import { useSettings } from '../state/settings';
+import { useQuietSettings } from '../state/settings';
 import type { ExerciseType, Settings } from '../types';
 import { ProgressChart } from './LazyCharts';
 import { exerciseRanks, standardFor } from '../lib/ranks';
@@ -84,7 +84,7 @@ export function formatMetric(kind: Metric['kind'] | PRKind, v: number, type: Exe
 
 export function ExerciseDetailBody({ exerciseId, inSheet }: { exerciseId: string; inSheet?: boolean }) {
   const ex = useExercise(exerciseId);
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const nav = useNavigate();
   const [tab, setTab] = useState<'summary' | 'history' | 'howto'>('summary');
   const [metric, setMetric] = useState(0);

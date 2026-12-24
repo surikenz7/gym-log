@@ -9,7 +9,7 @@ import { primeAudio } from '../lib/music';
 import { getExercise, typeOf } from '../lib/exercises';
 import { prCounts, workoutVolume } from '../lib/stats';
 import { fmtDurationLong, fmtVolume } from '../lib/units';
-import { useSettings } from '../state/settings';
+import { useSettings, useQuietSettings } from '../state/settings';
 import { DecorationArt } from './Decorations';
 import { RatingPill } from './WorkoutExtras';
 import { RankChip } from './RankBadge';
@@ -21,7 +21,7 @@ import { t } from '../i18n';
  * Profile picture (or initial) with the equipped decoration around it. `ring` draws a coloured
  * border (e.g. the overall rank's metal) when no decoration is worn; `deco` overrides the equipped one.
  */
-/** Instagram-style story ring: colourful while there's an unwatched story, grey once watched. */
+/** Story ring: in the theme's accent colours while there's an unwatched story, grey once watched. */
 export function StoryRing({ size, state }: { size: number; state: 'new' | 'seen' }) {
   const th = Math.max(2, size * 0.045);
   const gap = Math.max(2, size * 0.045);
@@ -30,7 +30,7 @@ export function StoryRing({ size, state }: { size: number; state: 'new' | 'seen'
       className="pointer-events-none absolute rounded-full"
       style={{
         inset: -(gap + th),
-        background: state === 'new' ? 'conic-gradient(from 210deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #feda75)' : 'rgb(var(--muted) / 0.55)',
+        background: state === 'new' ? 'conic-gradient(from 210deg, rgb(var(--accent2)), rgb(var(--accent)), rgb(var(--accent2)))' : 'rgb(var(--muted) / 0.55)',
         WebkitMask: `radial-gradient(farthest-side, transparent calc(100% - ${th}px), #000 calc(100% - ${th}px))`,
         mask: `radial-gradient(farthest-side, transparent calc(100% - ${th}px), #000 calc(100% - ${th}px))`,
       }}
@@ -53,7 +53,7 @@ export function Avatar({ size = 40, ring, deco, src, initial, story }: { size?: 
         className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-[#000] font-display font-bold text-[#fff]"
         style={{ fontSize: size * 0.42, boxShadow: ring && !worn && !story ? `0 0 0 ${Math.max(2, size / 22)}px rgb(var(--bg)), 0 0 0 ${Math.max(4, size / 11)}px ${ring}` : undefined }}
       >
-        {photo ? <img src={photo} alt="" decoding="async" className="h-full w-full object-cover" draggable={false} /> : (name.trim()[0] ?? '🏋').toUpperCase()}
+        {photo ? <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" draggable={false} /> : (name.trim()[0] ?? '🏋').toUpperCase()}
       </div>
       <DecorationArt id={worn} size={size} />
     </div>
@@ -75,7 +75,7 @@ export interface FeedAuthor {
 }
 
 export function WorkoutCard({ w, prs, index = 0, friend, onOpen, author, footer }: { w: Workout; prs: number; index?: number; friend?: boolean; onOpen?: () => void; author?: FeedAuthor; footer?: ReactNode }) {
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const myNick = useAccount((a) => a.nick);
   const myUid = useAccount((a) => (a.status === 'signedIn' ? a.uid : null));
   const ring = useStoryRing(author ? author.uid : myUid);
@@ -84,10 +84,11 @@ export function WorkoutCard({ w, prs, index = 0, friend, onOpen, author, footer 
   const sets = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0);
   return (
     <motion.div
-      initial={{ opacity: 0, x: -16 }}
+      // only the first few cards slide in; the rest (and "Load more" pages) just appear
+      initial={index < 8 ? { opacity: 0, x: -16 } : false}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: Math.min(index, 6) * 0.04 }}
-      className={`cut w-full bg-card ${author ? 'ring-1 ring-inset ring-sky-400/40' : ''}`}
+      className={`cv-card cut w-full bg-card ${author ? 'ring-1 ring-inset ring-sky-400/40' : ''}`}
       style={author ? { backgroundImage: 'linear-gradient(135deg, rgb(56 189 248 / 0.16), transparent 60%)' } : undefined}
     >
     <button onClick={() => (onOpen ? onOpen() : !friend && nav(`/history/${w.id}`))} className="press flex w-full flex-col text-left">

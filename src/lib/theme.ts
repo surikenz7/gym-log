@@ -82,8 +82,8 @@ export interface Preset {
 }
 export const PRESETS: Preset[] = [
   { id: 'gymlog', name: 'Gym Log', desc: 'The original: red steel, cut corners', theme: 'blood', style: 'raw', mode: 'dark', glow: true, grain: 'auto', tabLabels: true },
-  { id: 'hevy', name: 'Hevy style', desc: 'Looks like Hevy: blue, clean, iPhone-native', theme: 'classic', style: 'clean', mode: 'dark', glow: false, grain: 'off', tabLabels: true, doneColor: 'green' },
-  { id: 'hevylight', name: 'Hevy style · light', desc: 'The same, on white', theme: 'classic', style: 'clean', mode: 'light', glow: false, grain: 'off', tabLabels: true, doneColor: 'green' },
+  { id: 'hevy', name: 'Clean blue', desc: 'Blue, clean, iPhone-native', theme: 'classic', style: 'clean', mode: 'dark', glow: false, grain: 'off', tabLabels: true, doneColor: 'green' },
+  { id: 'hevylight', name: 'Clean blue · light', desc: 'The same, on white', theme: 'classic', style: 'clean', mode: 'light', glow: false, grain: 'off', tabLabels: true, doneColor: 'green' },
   { id: 'neon', name: 'Neon', desc: 'Purple glow on black', theme: 'venom', style: 'cyber', mode: 'amoled', glow: true, grain: 'off', tabLabels: true },
   { id: 'luxe', name: 'Luxe', desc: 'Gold and serif type', theme: 'gold', style: 'elegant', mode: 'dark', glow: true, grain: 'off', tabLabels: true },
   { id: 'glass', name: 'Glass', desc: 'Frosted cards over ocean blue', theme: 'ocean', style: 'frost', mode: 'dim', glow: true, grain: 'off', tabLabels: true },

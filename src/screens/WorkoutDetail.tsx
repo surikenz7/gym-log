@@ -26,7 +26,7 @@ import { computeRanks, useJourney, useRankCtx } from '../lib/useProgress';
 import { findPRs, PR_LABELS, workoutSetCount, workoutVolume, type PR } from '../lib/stats';
 import { fmtDurationLong, fmtSet, fmtVolume } from '../lib/units';
 import { confirmDialog, toast } from '../state/dialog';
-import { useSettings } from '../state/settings';
+import { useQuietSettings } from '../state/settings';
 import { newSet } from '../state/workout';
 import type { Workout } from '../types';
 import { t } from '../i18n';
@@ -37,7 +37,7 @@ function usePRs(w: Workout | undefined): PR[] {
 }
 
 export function StatGrid({ w, prs }: { w: Workout; prs: number }) {
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const items = [
     ['Duration', fmtDurationLong((w.end - w.start) / 1000)],
     ['Volume', fmtVolume(workoutVolume(w, typeOf), settings)],
@@ -57,7 +57,7 @@ export function StatGrid({ w, prs }: { w: Workout; prs: number }) {
 }
 
 export function ExerciseBlocks({ w, prs }: { w: Workout; prs: PR[] }) {
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const nav = useNavigate();
   return (
     <div className="space-y-2">
@@ -253,7 +253,7 @@ const HYPE = ['Crushed it', 'Beast mode', 'Gains secured', 'No days off', 'Iron 
 export function Summary() {
   const { id } = useParams();
   const nav = useNavigate();
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const w = useLiveQuery(() => db.workouts.get(id!), [id]);
   const prs = usePRs(w);
   const all = useAllWorkouts();

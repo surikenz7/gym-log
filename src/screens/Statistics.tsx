@@ -10,7 +10,7 @@ import { getExercise, typeOf } from '../lib/exercises';
 import { useAllWorkouts } from '../lib/hooks';
 import { exerciseBests, prCounts, workoutSetCount, workoutVolume } from '../lib/stats';
 import { fmtDurationLong, kgTo } from '../lib/units';
-import { useSettings } from '../state/settings';
+import { useQuietSettings } from '../state/settings';
 import { t } from '../i18n';
 
 const PERIODS = [
@@ -22,7 +22,7 @@ const PERIODS = [
 
 export function Statistics() {
   const nav = useNavigate();
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const all = useAllWorkouts() ?? [];
   const [period, setPeriod] = useState(0);
   const since = PERIODS[period].days ? Date.now() - PERIODS[period].days * 864e5 : 0;

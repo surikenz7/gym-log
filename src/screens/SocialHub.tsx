@@ -11,6 +11,7 @@ import { RankBadge, TierName } from '../components/RankBadge';
 import { RatingPill, PhotoStrip, TaggedChips, useFriendProfiles } from '../components/WorkoutExtras';
 import { Avatar, WorkoutCard } from '../components/WorkoutFeed';
 import { ReactionBar } from '../components/Reactions';
+import { MoreButton, setBlocked, useIsBlocked } from '../components/Moderation';
 import { NoteBubble, NoteView } from '../components/StoryTray';
 import { openStory, useStories, useStoryRing } from '../cloud/storyStore';
 import { liveNote } from '../cloud/stories';
@@ -368,6 +369,7 @@ export function FriendProfile() {
   const ring = useStoryRing(uid);
   const entry = useStories((st) => st.friends.find((f) => f.uid === uid) ?? null);
   const [noteOpen, setNoteOpen] = useState(false);
+  const blocked = useIsBlocked(uid);
 
   const load = async () => {
     const s = await social();
@@ -389,7 +391,7 @@ export function FriendProfile() {
       setRoutines([]);
     }
   };
-  useEffect(() => void load(), [uid]);
+  useEffect(() => void load(), [uid, blocked]);
 
   const toggleFollow = async () => {
     const s = await social();
@@ -418,9 +420,24 @@ export function FriendProfile() {
       </Page>
     );
 
+  if (blocked)
+    return (
+      <Page pushed>
+        <Header back title={`@${p.nick}`} right={<MoreButton target={{ uid: p.uid, nick: p.nick, kind: 'user', path: `users/${p.uid}` }} />} />
+        <div className="flex flex-col items-center px-6 py-12 text-center">
+          <Avatar size={88} src={null} initial={p.nick} deco={null} />
+          <div className="mt-4 font-display text-2xl font-bold">@{p.nick}</div>
+          <div className="mt-2 text-sm text-muted">{t('You blocked this account. You don’t see each other’s workouts, stories or messages.')}</div>
+          <Button variant="secondary" className="mt-5 !px-6" onClick={() => void setBlocked(p.uid, p.nick, false)}>
+            {t('Unblock')}
+          </Button>
+        </div>
+      </Page>
+    );
+
   return (
     <Page pushed>
-      <Header back title={`@${p.nick}`} />
+      <Header back title={`@${p.nick}`} right={!me && <MoreButton target={{ uid: p.uid, nick: p.nick, kind: 'user', path: `users/${p.uid}`, text: p.title }} />} />
       <div className="px-4 pb-12">
         <div className="flex flex-col items-center">
           <div className="relative flex flex-col items-center pt-11">
@@ -444,6 +461,12 @@ export function FriendProfile() {
             <span className="grad rounded px-1.5 py-0.5 font-display text-xs font-bold">LVL {p.level ?? 1}</span>
             <span className="font-display text-sm uppercase tracking-wider text-white/70">{p.title}</span>
           </div>
+          {p.yc && p.yc.days > 0 && (
+            <div className="mt-2 rounded-full bg-card2 px-3 py-1 text-xs font-semibold">
+              💪 {t('Push-up year {y}', { y: p.yc.year })}: {t('{n} days done', { n: p.yc.days })}
+              {p.yc.streak > 1 && <span className="text-muted"> · 🔥 {p.yc.streak}</span>}
+            </div>
+          )}
           {!me && a.status === 'signedIn' && (
             <div className="mt-4 flex gap-2">
               <Button variant={status === 'none' ? 'primary' : 'secondary'} className="!px-5" onClick={() => void toggleFollow()}>
@@ -553,7 +576,7 @@ export function FriendWorkout() {
   }, [uid, wid]);
   return (
     <Page pushed>
-      <Header back title={w?.name ?? t('Workout')} />
+      <Header back title={w?.name ?? t('Workout')} right={w && p && <MoreButton target={{ uid: p.uid, nick: p.nick, kind: 'workout', path: `users/${p.uid}/workouts/${w.id}`, text: [w.name, w.notes].filter(Boolean).join(' · ') }} />} />
       {w === undefined && <div className="px-6 py-16 text-center text-muted">{t('Loading…')}</div>}
       {w === null && <div className="px-6 py-16 text-center text-muted">{t('This workout isn’t available (yet). It appears once your friend’s app has synced.')}</div>}
       {w && (
@@ -603,7 +626,7 @@ function SnapViewer({ msg, onDone }: { msg: Message | null; onDone: () => void }
       <AnimatePresence>
         {msg?.image && (
           <motion.div className="fixed inset-0 z-[85] bg-black" initial={{ opacity: 0, scale: 1.05 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} onClick={onDone}>
-            <img src={msg.image} alt="" className="h-full w-full object-contain" />
+            <img src={msg.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
             <svg className="absolute right-4 h-9 w-9 -rotate-90" style={{ top: 'calc(var(--sat) + 12px)' }} viewBox="0 0 36 36">
               <circle cx="18" cy="18" r="15" fill="rgb(0 0 0 / 0.4)" stroke="rgb(255 255 255 / 0.25)" strokeWidth="3" />
               <motion.circle cx="18" cy="18" r="15" fill="none" stroke="#fff" strokeWidth="3" pathLength="100" strokeDasharray="100" style={{ strokeDashoffset: ring }} />
@@ -629,6 +652,7 @@ export function Chat() {
   const bgInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const cam = useRef<HTMLInputElement>(null);
+  const blocked = useIsBlocked(other);
 
   useEffect(() => {
     if (!a.uid) return;
@@ -660,7 +684,12 @@ export function Chat() {
     if (!v || !chat) return;
     setText('');
     haptic();
-    await (await social()).sendMessage(chat, a.uid!, { kind: 'text', text: v });
+    try {
+      await (await social()).sendMessage(chat, a.uid!, { kind: 'text', text: v });
+    } catch {
+      setText(v);
+      toast(t('Couldn’t send. This person may not accept messages from you.'));
+    }
   };
   const sendSnap = async (f: File | undefined) => {
     if (!f || !chat) return;
@@ -708,9 +737,27 @@ export function Chat() {
           )
         }
         right={
-          <button onClick={() => setThemeSheet(true)} className="press text-accent" aria-label={t('Chat theme')}>
-            <Palette size={22} />
-          </button>
+          <span className="flex items-center gap-1">
+            <button onClick={() => setThemeSheet(true)} className="press p-1.5 text-accent" aria-label={t('Chat theme')}>
+              <Palette size={22} />
+            </button>
+            {them && (
+              <MoreButton
+                target={{
+                  uid: them.uid,
+                  nick: them.nick,
+                  kind: 'chat',
+                  path: chat ? `chats/${chat}` : undefined,
+                  // their latest messages, as evidence
+                  text: msgs
+                    .filter((m) => m.from === them.uid)
+                    .slice(-15)
+                    .map((m) => (m.kind === 'snap' ? '[snap]' : m.text))
+                    .join('\n'),
+                }}
+              />
+            )}
+          </span>
         }
       />
       <div ref={list} className="scroll-area flex-1 space-y-1.5 px-3 pb-3 pt-2" style={{ ...bg, backgroundAttachment: 'local' }}>
@@ -746,6 +793,14 @@ export function Chat() {
           );
         })}
       </div>
+      {blocked ? (
+        <div className="border-t border-line bg-bg/95 px-4 pt-3 text-center text-sm text-muted" style={{ paddingBottom: 'max(var(--sab), 12px)' }}>
+          {t('You blocked this account.')}{' '}
+          <button className="font-semibold text-accent" onClick={() => them && void setBlocked(them.uid, them.nick, false)}>
+            {t('Unblock')}
+          </button>
+        </div>
+      ) : (
       <div className="flex items-end gap-2 border-t border-line bg-bg/95 px-3 pt-2" style={{ paddingBottom: 'max(var(--sab), 10px)' }}>
         <button onClick={() => cam.current?.click()} disabled={sending} className="press grad flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('Send a snap')}>
           {sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Camera size={20} />}
@@ -772,6 +827,7 @@ export function Chat() {
           )}
         </AnimatePresence>
       </div>
+      )}
       <Sheet open={themeSheet} onClose={() => setThemeSheet(false)} title={t('Chat theme')}>
         <div className="grid grid-cols-3 gap-2.5 px-4 pt-2">
           {CHAT_THEMES.map((th) => (

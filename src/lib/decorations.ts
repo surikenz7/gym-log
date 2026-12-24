@@ -2,7 +2,7 @@ import type { Workout } from '../types';
 import { levelFromXp, type Journey } from './progress';
 import { tierIndex } from './ranks';
 
-export type DecoKind = 'achievement' | 'rank' | 'egg' | 'code';
+export type DecoKind = 'achievement' | 'rank' | 'egg' | 'code' | 'event';
 
 export interface Decoration {
   id: string;
@@ -47,15 +47,26 @@ export const DECORATIONS: Decoration[] = [
   { id: 'diamond', name: 'Diamond Ring', kind: 'rank', how: 'Reach an overall Diamond rank', pct: 6 },
   { id: 'sunburst', name: 'Golden Era', kind: 'achievement', how: 'Reach level 50', pct: 4 },
   { id: 'gold_1m', name: 'Million Kilo Ring', kind: 'achievement', how: 'Lift 1,000,000 kg in total', pct: 2.5 },
-  { id: 'belt', name: 'Champion Belt', kind: 'rank', how: 'Reach an overall Champion rank', pct: 1.5 },
+  { id: 'belt', name: 'Champion Belt', kind: 'rank', how: 'Reach an overall Master rank', pct: 1.5 },
   { id: 'year_ring', name: 'Year of Iron', kind: 'achievement', how: 'Train 52 weeks in a row', pct: 1 },
   { id: 'pillars', name: 'Temple of Iron', kind: 'achievement', how: 'Finish 500 workouts', pct: 0.8 },
-  { id: 'aura', name: 'Titan Aura', kind: 'rank', how: 'Reach an overall Titan rank', pct: 0.4 },
-  { id: 'olympus', name: 'Wings of Olympus', kind: 'rank', how: 'Reach an overall Olympian rank', pct: 0.05 },
+  { id: 'aura', name: 'Colossus Aura', kind: 'rank', how: 'Reach an overall Colossus rank', pct: 0.4 },
+  { id: 'olympus', name: 'Wings of Olympus', kind: 'rank', how: 'Reach an overall Apex rank', pct: 0.05 },
   { id: 'quest', name: 'Quest Master', kind: 'achievement', how: 'Complete a monthly challenge', pct: 35 },
   { id: 'duo', name: 'Dynamic Duo', kind: 'achievement', how: 'Complete a Friends Quest', pct: 20 },
   { id: 'podium', name: 'Podium Finish', kind: 'achievement', how: 'Finish top 3 in a monthly friends league', pct: 12 },
   { id: 'champion', name: 'Monthly Champion', kind: 'achievement', how: 'Win a monthly friends league', pct: 5 },
+  { id: 'yc_jan', name: 'Frosty Start', kind: 'achievement', how: 'Push-up year: finish every day of January', pct: 6 },
+  { id: 'yc_100', name: 'Hundred Days', kind: 'achievement', how: 'Push-up year: finish 100 days', pct: 3 },
+  { id: 'yc_200', name: 'Iron Will', kind: 'achievement', how: 'Push-up year: finish 200 days', pct: 1 },
+  { id: 'yc_year', name: 'Push-up Legend', kind: 'achievement', how: 'Push-up year: finish every single day', pct: 0.1 },
+  // limited: only during a holiday event (finish all three of its challenges)
+  { id: 'ev_christmas', name: 'Christmas Spirit', kind: 'event', how: 'Christmas event (1–26 Dec): finish all 3 challenges', pct: 4 },
+  { id: 'ev_newyear', name: 'Fireworks', kind: 'event', how: 'New Year event (31 Dec – 7 Jan): finish all 3 challenges', pct: 5 },
+  { id: 'ev_valentine', name: 'Cupid’s Arrow', kind: 'event', how: 'Valentine’s event (10–16 Feb): finish all 3 challenges', pct: 5 },
+  { id: 'ev_easter', name: 'Easter Bunny', kind: 'event', how: 'Easter event: finish all 3 challenges', pct: 5 },
+  { id: 'ev_summer', name: 'Summer Sun', kind: 'event', how: 'Summer event (21 Jun – 5 Jul): finish all 3 challenges', pct: 4 },
+  { id: 'ev_halloween', name: 'Haunted', kind: 'event', how: 'Halloween event (25 Oct – 1 Nov): finish all 3 challenges', pct: 4 },
   { id: 'halo', name: 'Halo', kind: 'egg', how: 'Start a workout before 6:00', hint: 'The early bird gets the gains', pct: 18 },
   { id: 'horns', name: 'Devil Horns', kind: 'egg', how: 'Start a workout after 22:00', hint: 'Some lift when others sleep', pct: 22 },
   { id: 'santa', name: 'Santa Hat', kind: 'egg', how: 'Train between 24 and 26 December', hint: 'Ho ho ho…', pct: 9 },
@@ -72,7 +83,7 @@ export const DECORATIONS: Decoration[] = [
 export const decoById = (id: string) => DECORATIONS.find((d) => d.id === id);
 
 /** Decorations that depend only on workout history (counts, volume, streaks, PRs) — these can be taken back if history shrinks. */
-/** Overall-rank decorations and the tier index each needs (Gold, Diamond, Champion, Titan, Olympian). */
+/** Overall-rank decorations and the tier index each needs (Gold, Diamond, Master, Colossus, Apex). */
 export const RANK_DECOS: Record<string, number> = { crown: 3, diamond: 5, belt: 6, aura: 7, olympus: 8 };
 
 export const HISTORY_BASED = new Set(['iron_ring', 'hearts', 'sweatband', 'cap', 'laurel', 'viking', 'pillars', 'headphones', 'flames', 'year_ring', 'stars', 'spark', 'lightning', 'plates', 'gold_1m', 'overhead', 'sunburst']);
@@ -103,6 +114,12 @@ export interface DecoExtras {
   bestPlace?: number;
   duos?: number;
   monthBadges?: number;
+  /** year push-up challenge: days finished, all of January, every day of the year */
+  ycDays?: number;
+  ycJan?: boolean;
+  ycYear?: boolean;
+  /** holiday events with every challenge finished (event ids, any year) */
+  events?: string[];
 }
 
 export function earnedDecorations(j: Journey, workouts: Workout[], overall: number | null, x: DecoExtras = {}): string[] {
@@ -124,6 +141,11 @@ export function earnedDecorations(j: Journey, workouts: Workout[], overall: numb
   add('duo', (x.duos ?? 0) > 0);
   add('podium', (x.bestPlace ?? 0) >= 1 && x.bestPlace! <= 3);
   add('champion', x.bestPlace === 1);
+  add('yc_jan', !!x.ycJan);
+  add('yc_100', (x.ycDays ?? 0) >= 100);
+  add('yc_200', (x.ycDays ?? 0) >= 200);
+  add('yc_year', !!x.ycYear);
+  for (const e of new Set(x.events ?? [])) add(`ev_${e}`, true);
   add('sun', workouts.some((w) => [0, 6].includes(new Date(w.start).getDay())));
   add('sweatband', has('w10'));
   add('cap', has('w25'));

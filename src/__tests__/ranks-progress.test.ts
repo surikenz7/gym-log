@@ -3,7 +3,7 @@ import { setLang } from '../i18n';
 
 setLang('en');
 import { ACHIEVEMENTS, computeJourney, levelFromXp, volumeComparison, xpForLevel } from '../lib/progress';
-import { anchors, bodyweightTimeline, loadFactor, loadQuestions, exerciseRanks, groupRanks, overallScore, scoreFor, setScore, STANDARDS, tierOf, valueForScore, weightForScore } from '../lib/ranks';
+import { ageFactor, anchors, bodyweightTimeline, loadFactor, loadQuestions, exerciseRanks, groupRanks, overallScore, scoreFor, setScore, STANDARDS, tierOf, valueForScore, weightForScore } from '../lib/ranks';
 import type { WSet, Workout } from '../types';
 
 const BENCH = 'Barbell_Bench_Press_-_Medium_Grip';
@@ -22,28 +22,28 @@ describe('ranks', () => {
   it('maps standard levels to 150-point steps and inverts cleanly', () => {
     const a = anchors(STANDARDS[BENCH], 'male', 80);
     expect(scoreFor(a[1], a)).toBeCloseTo(150); // beginner
-    expect(scoreFor(a[3], a)).toBeCloseTo(450); // intermediate = Gold
-    expect(scoreFor(a[5], a)).toBeCloseTo(750); // elite = Champion
+    expect(scoreFor(a[3], a)).toBeCloseTo(450); // intermediate = Platinum
+    expect(scoreFor(a[5], a)).toBeCloseTo(750); // elite = Master
     expect(scoreFor(0, a)).toBe(0);
     expect(scoreFor(a[6] * 1.5, a)).toBe(1000);
     for (const s of [37, 200, 455, 820, 950]) expect(scoreFor(valueForScore(s, a), a)).toBeCloseTo(s);
   });
 
   it('scores a set from the estimated 1RM against tables for the bodyweight', () => {
-    // 80 kg man, 100 kg × 5 → e1RM 116.7: intermediate 98, advanced 124 → about 558
+    // 80 kg man, 100 kg × 5 → e1RM 116.7: intermediate 90.2, advanced 114.1 (tables × 0.92) → about 616
     const sc = setScore(BENCH, set(100, 5), 80, 'male');
-    expect(tierOf(sc).name).toBe('Platinum');
-    expect(sc).toBeGreaterThan(550);
-    expect(sc).toBeLessThan(566);
-    // the table's own points come back exactly
-    expect(anchors(STANDARDS[BENCH], 'male', 60)[3]).toBeCloseTo(72);
-    expect(anchors(STANDARDS[BENCH], 'male', 100)[5]).toBeCloseTo(179);
-    expect(anchors(STANDARDS[BENCH], 'female', 60)[3]).toBeCloseTo(47);
+    expect(tierOf(sc).name).toBe('Diamond');
+    expect(sc).toBeGreaterThan(608);
+    expect(sc).toBeLessThan(624);
+    // the table's own points come back, scaled to everyday gym-goers
+    expect(anchors(STANDARDS[BENCH], 'male', 60)[3]).toBeCloseTo(72 * 0.92);
+    expect(anchors(STANDARDS[BENCH], 'male', 100)[5]).toBeCloseTo(179 * 0.92);
+    expect(anchors(STANDARDS[BENCH], 'female', 60)[3]).toBeCloseTo(47 * 0.92);
     // heavier lifters need more, lighter ones less
     expect(setScore(BENCH, set(100, 5), 100, 'male')).toBeLessThan(sc - 60);
     expect(setScore(BENCH, set(100, 5), 65, 'male')).toBeGreaterThan(sc + 60);
-    // a 50 kg × 10 leg curl is mid-pack, nowhere near Olympian
-    expect(tierOf(setScore('Lying_Leg_Curls', set(50, 10), 80, 'male')).name).toBe('Gold');
+    // a 50 kg × 10 leg curl is mid-pack, nowhere near Apex
+    expect(['Gold', 'Platinum']).toContain(tierOf(setScore('Lying_Leg_Curls', set(50, 10), 80, 'male')).name);
     // same lift is worth more for a woman of the same bodyweight
     expect(setScore(BENCH, set(100, 5), 80, 'female')).toBeGreaterThan(sc);
     // warm-ups and 30+ rep sets never count
@@ -163,5 +163,33 @@ describe('progress', () => {
     expect(volumeComparison(50)).toBeNull();
     expect(volumeComparison(1600)).toBe('a car');
     expect(volumeComparison(3200)).toBe('1.3 rhinos');
+  });
+});
+
+describe('ranks feel fair', () => {
+  // [who, exercise, kg, reps, bodyweight, sex, age, the tiers that make sense]
+  const lifters: [string, string, number, number, number, 'male' | 'female', number, string[]][] = [
+    ['first-month beginner benching the bar + a bit', BENCH, 40, 8, 80, 'male', 25, ['Iron', 'Bronze']],
+    ['regular gym-goer, 80 kg bench for 5 (about the median)', BENCH, 80, 5, 80, 'male', 25, ['Gold', 'Platinum']],
+    ['solid lifter, 100 kg bench for 5', BENCH, 100, 5, 80, 'male', 25, ['Platinum', 'Diamond']],
+    ['strong lifter, 140 kg bench for 3', BENCH, 140, 3, 90, 'male', 28, ['Master', 'Colossus']],
+    ['200 kg deadlift for 3 at 85 kg', 'Barbell_Deadlift', 200, 3, 85, 'male', 30, ['Diamond', 'Master']],
+    ['woman, 40 kg bench for 5 at 62 kg', BENCH, 40, 5, 62, 'female', 27, ['Silver', 'Gold', 'Platinum']],
+    ['cable curl 30 kg × 10', 'Standing_Biceps_Cable_Curl', 30, 10, 82, 'male', 24, ['Silver', 'Gold', 'Platinum']],
+    ['55-year-old, 90 kg bench for 5 (strong for the age)', BENCH, 90, 5, 85, 'male', 55, ['Diamond', 'Master']],
+    ['16-year-old, 60 kg bench for 5', BENCH, 60, 5, 65, 'male', 16, ['Silver', 'Gold', 'Platinum']],
+  ];
+  for (const [who, ex, kg, reps, bw, sex, age, ok] of lifters)
+    it(who, () => {
+      const sc = setScore(ex, set(kg, reps), bw, sex, 1, ageFactor(age));
+      expect(ok, `${who}: ${sc}`).toContain(tierOf(sc).name);
+    });
+
+  it('only adjusts for age outside 23–40', () => {
+    expect(ageFactor(null)).toBe(1);
+    expect(ageFactor(30)).toBe(1);
+    expect(ageFactor(16)).toBeCloseTo(1.13);
+    expect(ageFactor(60)).toBeCloseTo(1.34);
+    expect(setScore(BENCH, set(90, 5), 85, 'male', 1, ageFactor(55))).toBeGreaterThan(setScore(BENCH, set(90, 5), 85, 'male'));
   });
 });

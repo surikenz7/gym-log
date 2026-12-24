@@ -1,6 +1,6 @@
 import { formatDistanceToNowStrict } from 'date-fns';
 import { motion } from 'framer-motion';
-import { Cloud, CloudOff, Lock, LogOut, RefreshCw, Users } from 'lucide-react';
+import { Cloud, CloudOff, Lock, LogOut, RefreshCw, Trash2, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { t } from '../i18n';
@@ -9,6 +9,7 @@ import { Button, Sheet } from '../components/ui';
 import { backupNow, NICK_RE, requestSync, signIn, signOut, signUp, useAccount } from '../cloud/account';
 import { cloudEnabled } from '../cloud/config';
 import { haptic } from '../lib/haptics';
+import { DELETE_ACCOUNT_URL, PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { confirmDialog, toast } from '../state/dialog';
 
 /** Log in / create account sheet: nickname + password, nothing else. */
@@ -60,6 +61,79 @@ export function AccountSheet({ open, onClose, mode }: { open: boolean; onClose: 
           {mode === 'signup'
             ? 'No email needed. Remember your password — without an email it can’t be reset. You stay logged in on this phone.'
             : 'Your workouts, routines and settings download to this device.'}
+          {mode === 'signup' && (
+            <>
+              <br />
+              <br />
+              {t('By creating an account you confirm you’re 16 or older and agree to the')}{' '}
+              <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                {t('Terms of use')}
+              </a>{' '}
+              {t('and the')}{' '}
+              <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                {t('Privacy policy')}
+              </a>
+              . {t('Abusive content and users aren’t tolerated.')}
+            </>
+          )}
+        </p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Delete account: asks for the password again, then removes the account and its cloud data. */
+function DeleteAccountSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) {
+      setErr(null);
+      setPass('');
+    }
+  }, [open]);
+  const submit = async () => {
+    if (!pass) return setErr(t('Enter your password'));
+    if (!(await confirmDialog(t('Delete account for good?'), t('This can’t be undone.'), t('Delete account'), true))) return;
+    setErr(null);
+    setBusy(true);
+    try {
+      const { deleteAccount } = await import('../cloud/deleteAccount');
+      await deleteAccount(pass);
+      haptic('success');
+      toast(t('Account deleted. Your workouts are still on this phone.'));
+      onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet open={open} onClose={() => !busy && onClose()} title={t('Delete account')}>
+      <div className="space-y-2.5 px-4 pt-2">
+        <p className="text-sm text-white/80">
+          {t('Your account, cloud backup, profile, followers, stories, likes, comments and the messages you sent are deleted, and your nickname becomes free. Workouts already on this phone stay here.')}
+        </p>
+        <input
+          value={pass}
+          onChange={(e) => setPass(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void submit()}
+          placeholder={t('Password')}
+          type="password"
+          autoComplete="current-password"
+          className="w-full rounded-xl bg-card2 px-4 py-3 outline-none placeholder:text-muted"
+        />
+        {err && <div className="text-sm text-danger">{err}</div>}
+        <Button className="w-full !bg-danger !py-3.5" onClick={() => void submit()} disabled={busy}>
+          {busy ? t('Deleting…') : t('Delete account')}
+        </Button>
+        <p className="pb-2 text-center text-xs text-muted">
+          {t('Forgot your password?')}{' '}
+          <a href={DELETE_ACCOUNT_URL} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+            {t('Ask us to delete the account')}
+          </a>
         </p>
       </div>
     </Sheet>
@@ -106,6 +180,7 @@ export function AccountSection() {
   const a = useAccount();
   const nav = useNavigate();
   const [sheet, setSheet] = useState<'signup' | 'login' | null>(null);
+  const [deleting, setDeleting] = useState(false);
   if (!cloudEnabled)
     return (
       <div className="flex items-start gap-3 px-4 py-3 text-sm text-muted">
@@ -156,6 +231,10 @@ export function AccountSection() {
       >
         <LogOut size={20} /> {t('Log out')}
       </button>
+      <button onClick={() => setDeleting(true)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-danger active:bg-card2">
+        <Trash2 size={20} /> {t('Delete account')}
+      </button>
+      <DeleteAccountSheet open={deleting} onClose={() => setDeleting(false)} />
     </>
   );
 }

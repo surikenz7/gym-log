@@ -13,7 +13,7 @@ function Cover({ src }: { src: string }) {
         <Music size={20} />
       </div>
     );
-  return <img src={src} alt="" onError={() => setBad(true)} className="h-12 w-12 shrink-0 rounded-lg object-cover" />;
+  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} className="h-12 w-12 shrink-0 rounded-lg object-cover" />;
 }
 
 /** Cover + title + artist row; the button plays the 30-second preview. */

@@ -12,23 +12,45 @@ import { Dock, DOCK_TABS } from './components/Dock';
 import { RankSync } from './lib/useProgress';
 import { ActiveWorkout, MiniWorkoutBar, RestWatcher } from './screens/ActiveWorkout';
 import { useWorkout } from './state/workout';
-import { ExercisePage, Exercises } from './screens/Exercises';
 import { Home } from './screens/Home';
 import { Profile } from './screens/Profile';
-import { Levels } from './screens/Levels';
-import { Ranks } from './screens/Ranks';
 import { Compete } from './screens/Compete';
-import { RoutineEditor } from './screens/RoutineEditor';
 import { DecoSync } from './screens/Decorations';
 import { RewardSync } from './components/RewardSync';
 import { CloudSync } from './cloud/CloudSync';
 import { SocialSync } from './cloud/socialStore';
 import { useStoryUI } from './cloud/storyStore';
 import { MessageBanner } from './components/MessageBanner';
-import { Summary, WorkoutDetail, WorkoutEdit } from './screens/WorkoutDetail';
 import { WorkoutTab } from './screens/WorkoutTab';
 import { t } from './i18n';
+import { useYearBarVisible, YearBar } from './components/YearBits';
+import { HolidayFx } from './components/EventBits';
+import { useActiveEvent } from './lib/useEvent';
 // screens you open now and then are loaded the first time they're needed
+/*
+ * Screens you open from a tab, not tabs themselves: split out so the app starts faster, then
+ * fetched in the background right after the first screen is up so opening them stays instant.
+ */
+const loadExercises = () => import('./screens/Exercises');
+const loadDetail = () => import('./screens/WorkoutDetail');
+const loadRanks = () => import('./screens/Ranks');
+const loadLevels = () => import('./screens/Levels');
+const loadRoutineEditor = () => import('./screens/RoutineEditor');
+const Exercises = lazy(() => loadExercises().then((m) => ({ default: m.Exercises })));
+const ExercisePage = lazy(() => loadExercises().then((m) => ({ default: m.ExercisePage })));
+const WorkoutDetail = lazy(() => loadDetail().then((m) => ({ default: m.WorkoutDetail })));
+const WorkoutEdit = lazy(() => loadDetail().then((m) => ({ default: m.WorkoutEdit })));
+const Summary = lazy(() => loadDetail().then((m) => ({ default: m.Summary })));
+const Ranks = lazy(() => loadRanks().then((m) => ({ default: m.Ranks })));
+const Levels = lazy(() => loadLevels().then((m) => ({ default: m.Levels })));
+const RoutineEditor = lazy(() => loadRoutineEditor().then((m) => ({ default: m.RoutineEditor })));
+function preloadScreens() {
+  const run = () => [loadExercises, loadDetail, loadRanks, loadLevels, loadRoutineEditor].forEach((f) => void f().catch(() => {}));
+  const idle = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(run, { timeout: 4000 });
+  else setTimeout(run, 1500);
+}
+
 const CalendarPage = lazy(() => import('./screens/CalendarPage').then((m) => ({ default: m.CalendarPage })));
 const Explore = lazy(() => import('./screens/Explore').then((m) => ({ default: m.Explore })));
 const HevyImport = lazy(() => import('./screens/HevyImport').then((m) => ({ default: m.HevyImport })));
@@ -42,6 +64,7 @@ const FriendWorkout = lazy(() => import('./screens/SocialHub').then((m) => ({ de
 const Chat = lazy(() => import('./screens/SocialHub').then((m) => ({ default: m.Chat })));
 const SharedRoutine = lazy(() => import('./screens/SharedRoutine').then((m) => ({ default: m.SharedRoutine })));
 const StoryEditor = lazy(() => import('./screens/StoryEditor').then((m) => ({ default: m.StoryEditor })));
+const YearChallengePage = lazy(() => import('./screens/YearChallenge').then((m) => ({ default: m.YearChallengePage })));
 const StoryViewer = lazy(() => import('./screens/StoryViewer').then((m) => ({ default: m.StoryViewer })));
 
 /** Story editor / viewer overlays (see useStoryUI). */
@@ -164,9 +187,15 @@ export default function App() {
   if (isTabRoot) lastTab.current = tabIndex;
   const miniBar = useWorkout((s) => !!s.active && !s.open);
   const reduceMotion = useSettings((s) => !!s.reduceMotion);
+  useEffect(() => void document.documentElement.classList.toggle('reduce-motion', reduceMotion), [reduceMotion]);
   const dir = useRouteDir(location.pathname);
+  const yearBar = useYearBarVisible();
+  const event = useActiveEvent();
+  const fx = useSettings((s) => s.holidayFx !== false);
+  const ycBar = isTabRoot && yearBar.visible;
   const needsOnboarding = useOnboarding();
   const [onboarding, setOnboarding] = useState<OnboardingStart | null>(null);
+  useEffect(preloadScreens, []);
   useEffect(() => {
     // once open, the flow stays until it's finished (signing up mid-way doesn't close it)
     if (needsOnboarding) setOnboarding((o) => o ?? needsOnboarding);
@@ -174,7 +203,7 @@ export default function App() {
   // Dock / pages stay underneath; the flow covers them until it's finished
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'never'}>
-    <div className={`relative flex h-full flex-col ${isTabRoot ? 'has-dock' : ''} ${miniBar ? 'has-mini' : ''}`}>
+    <div className={`relative flex h-full flex-col ${isTabRoot ? 'has-dock' : ''} ${miniBar ? 'has-mini' : ''} ${ycBar ? 'has-yc' : ''}`}>
       <main className="relative min-h-0 flex-1">
         {isTabRoot && <div className="top-fade" />}
         <TabPager index={lastTab.current} pages={[<Home key="home" />, <WorkoutTab key="workout" />, <Compete key="compete" />, <Profile key="profile" />]} />
@@ -216,6 +245,7 @@ export default function App() {
           <Route path="/routine/new" element={<RoutineEditor />} />
           <Route path="/routine/:id" element={<RoutineEditor />} />
           <Route path="/summary/:id" element={<Summary />} />
+          <Route path="/year" element={<YearChallengePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </Suspense>
@@ -223,6 +253,8 @@ export default function App() {
         )}
         </AnimatePresence>
       </main>
+      {isTabRoot && <YearBar {...yearBar} />}
+      {isTabRoot && event && fx && !reduceMotion && <HolidayFx ev={event} />}
       {/* floats over the page so content scrolls behind the glass */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
         <div className="pointer-events-auto">

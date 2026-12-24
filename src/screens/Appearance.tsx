@@ -387,6 +387,9 @@ export function Appearance() {
           <Row label={t('Background glow')}>
             <Toggle on={s.glow !== false} onChange={(glow) => s.update({ glow })} />
           </Row>
+          <Row label={t('Holiday effects')}>
+            <Toggle on={s.holidayFx !== false} onChange={(holidayFx) => s.update({ holidayFx })} />
+          </Row>
           <Row label={t('Film grain')}>
             <Segmented value={s.grain ?? 'auto'} options={['auto', 'on', 'off']} labels={{ auto: 'Auto', on: 'On', off: 'Off' }} onChange={(grain) => s.update({ grain })} />
           </Row>

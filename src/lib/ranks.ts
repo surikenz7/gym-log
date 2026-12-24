@@ -2,15 +2,15 @@ import type { Exercise, LoadSetup, WSet, Workout } from '../types';
 import { epley1RM } from './stats';
 
 /**
- * Liftoff-style strength ranks.
+ * Strength ranks.
  *
- * Every working set gets a score from 0 to 1000 from its estimated 1RM, your current bodyweight
- * and sex, like Liftoff; an exercise's rank is its best set. Liftoff's curves are private, so the
- * standards are public crowd-sourced ones (see STANDARDS). Each level is worth 150 points:
+ * Every working set gets a score from 0 to 1000 from its estimated 1RM, your current bodyweight,
+ * sex and age; an exercise's rank is its best set. The standards are public crowd-sourced ones
+ * (see STANDARDS), scaled down to everyday gym-goers (see GYM_GOER). Each level is worth 150 points:
  *
- *   untrained 0 · beginner 150 · novice 300 · intermediate 450 · advanced 600 · elite 750 · Olympian 900
+ *   untrained 0 · beginner 150 · novice 300 · intermediate 450 · advanced 600 · elite 750 · Apex 900
  *
- * where Olympian sits LEGEND_STEP of an advanced→elite step above elite.
+ * where Apex sits LEGEND_STEP of an advanced→elite step above elite.
  */
 
 export type Sex = 'male' | 'female';
@@ -48,7 +48,35 @@ export const GROUPS: { id: RankGroup; label: string }[] = [
 /** Bodyweight used when none is given (rep and time standards don't depend on it). */
 const REF_BW: Record<Sex, number> = { male: 80, female: 62 };
 
-/** Olympian sits this many advanced -> elite steps above elite. */
+/*
+ * The crowd-sourced tables come from people who log their lifts on a strength-standards site, a crowd
+ * that's stronger than the average gym (and logs its best days). Machines and cables are scaled down
+ * more: stacks differ a lot between gyms and those numbers are the most inflated.
+ */
+const GYM_GOER = { compound: 0.92, machine: 0.85 };
+const MACHINE = /Machine|Cable|Lever|Smith|Pulldown|Leg_Press|Pec_Deck|Pushdown|Hack|Sled|Butterfly|Leg_Extension|Leg_Curl|Calf_Raise/i;
+
+/**
+ * Age handicap (the junior / masters coefficients powerlifting federations use): the lift is multiplied
+ * by it before scoring, so a 16- or 55-year-old is compared fairly with someone in their prime.
+ */
+const AGE_F: Record<number, number> = {
+  14: 1.23, 15: 1.18, 16: 1.13, 17: 1.08, 18: 1.06, 19: 1.04, 20: 1.03, 21: 1.02, 22: 1.01,
+  41: 1.01, 42: 1.02, 43: 1.031, 44: 1.043, 45: 1.055, 46: 1.068, 47: 1.082, 48: 1.097, 49: 1.113, 50: 1.13,
+  51: 1.147, 52: 1.165, 53: 1.184, 54: 1.204, 55: 1.225, 56: 1.246, 57: 1.268, 58: 1.291, 59: 1.315, 60: 1.34,
+  61: 1.366, 62: 1.393, 63: 1.421, 64: 1.45, 65: 1.48, 66: 1.511, 67: 1.543, 68: 1.576, 69: 1.61, 70: 1.645,
+};
+export function ageFactor(age: number | null | undefined): number {
+  if (!age || !Number.isFinite(age)) return 1;
+  const a = Math.round(age);
+  if (a < 14) return AGE_F[14];
+  if (a >= 23 && a <= 40) return 1;
+  if (a > 70) return Math.min(2.1, AGE_F[70] + (a - 70) * 0.045);
+  return AGE_F[a] ?? 1;
+}
+export const ageOf = (birthYear: number | null | undefined, now = new Date()) => (birthYear ? now.getFullYear() - birthYear : null);
+
+/** Apex sits this many advanced -> elite steps above elite. */
 const LEGEND_STEP = 0.8;
 
 const L = (s: string) => s.split('/').map(Number);
@@ -230,15 +258,17 @@ export interface Tier {
 }
 
 export const TIERS: Tier[] = [
-  { name: 'Wood', min: 0, c: ['#c08a5a', '#8b5a2b', '#4a2c14'] },
-  { name: 'Bronze', min: 200, c: ['#f0b27a', '#c87533', '#6b3510'] },
-  { name: 'Silver', min: 300, c: ['#f4f6f8', '#aab3bf', '#5b6470'] },
-  { name: 'Gold', min: 400, c: ['#fff1a8', '#f2b705', '#8a5a00'] },
-  { name: 'Platinum', min: 500, c: ['#d5fff6', '#4fd1c5', '#1d6f6a'] },
-  { name: 'Diamond', min: 600, c: ['#e0f2ff', '#60a5fa', '#1e3a8a'] },
-  { name: 'Champion', min: 700, c: ['#ffb4b4', '#e11d48', '#6b0f24'] },
-  { name: 'Titan', min: 800, c: ['#ecd5ff', '#a855f7', '#4c1d95'] },
-  { name: 'Olympian', min: 900, c: ['#ffffff', '#ffd95e', '#c2410c'] },
+  // share of gym-goers you're stronger than: Bronze 5 % · Silver 15 % · Gold 30 % · Platinum 50 % ·
+  // Diamond 70 % · Master 85 % · Colossus 95 % · Apex the top 1 %
+  { name: 'Iron', min: 0, c: ['#b8c0c8', '#6b737c', '#2f343a'] },
+  { name: 'Bronze', min: 150, c: ['#f0b27a', '#c87533', '#6b3510'] },
+  { name: 'Silver', min: 240, c: ['#f4f6f8', '#aab3bf', '#5b6470'] },
+  { name: 'Gold', min: 350, c: ['#fff1a8', '#f2b705', '#8a5a00'] },
+  { name: 'Platinum', min: 450, c: ['#d5fff6', '#4fd1c5', '#1d6f6a'] },
+  { name: 'Diamond', min: 530, c: ['#e0f2ff', '#60a5fa', '#1e3a8a'] },
+  { name: 'Master', min: 640, c: ['#ffb4b4', '#e11d48', '#6b0f24'] },
+  { name: 'Colossus', min: 750, c: ['#ecd5ff', '#a855f7', '#4c1d95'] },
+  { name: 'Apex', min: 860, c: ['#ffffff', '#ffd95e', '#c2410c'] },
 ];
 
 const POINTS = [0, 150, 300, 450, 600, 750, 900];
@@ -251,7 +281,7 @@ export function tierIndex(score: number) {
 }
 export const tierOf = (score: number) => TIERS[tierIndex(score)];
 
-/** 0..1 progress through the current tier (Olympian fills up to 1000). */
+/** 0..1 progress through the current tier (Apex fills up to 1000). */
 export function tierProgress(score: number) {
   const i = tierIndex(score);
   const lo = TIERS[i].min;
@@ -259,12 +289,15 @@ export function tierProgress(score: number) {
   return Math.max(0, Math.min(1, (score - lo) / (hi - lo)));
 }
 
+/** Which exercise a standard belongs to (to tell machines from free weights). */
+const idOf = new Map<Std, string>(Object.entries(STANDARDS).map(([id, std]) => [std, id]));
+
 export function standardFor(exerciseId: string) {
   return STANDARDS[exerciseId];
 }
 
 /** Standard levels [beginner … elite] for this sex at this bodyweight. */
-function levels(std: Std, sex: Sex, bw: number): number[] {
+function levels(std: Std, sex: Sex, bw: number, id = ''): number[] {
   if (std.metric !== 'kg') {
     if (sex === 'male') return std.m!;
     if (std.f) return std.f;
@@ -281,12 +314,13 @@ function levels(std: Std, sex: Sex, bw: number): number[] {
   // women: the 60 kg table, following the men's curve (60 kg woman ~ 80 kg man)
   const lv = m60.map((_, i) => (sex === 'male' ? male(i, b) : (f60[i] * male(i, (b * 80) / 60)) / m80[i]));
   for (let i = 1; i < lv.length; i++) lv[i] = Math.max(lv[i], lv[i - 1] * 1.05);
-  return lv;
+  const k = std.iso || MACHINE.test(id) ? GYM_GOER.machine : GYM_GOER.compound;
+  return lv.map((v) => v * k);
 }
 
-/** Metric values at each scoring anchor (0, beginner … elite, Olympian) for this sex and bodyweight. */
+/** Metric values at each scoring anchor (0, beginner … elite, Apex) for this sex and bodyweight. */
 export function anchors(std: Std, sex: Sex, bw = REF_BW[sex]): number[] {
-  const lv = levels(std, sex, bw);
+  const lv = levels(std, sex, bw, idOf.get(std));
   const zero = std.metric === 'bw' ? Math.min(0.85, lv[0] - 0.1) : 0;
   return [zero, ...lv, lv[4] + LEGEND_STEP * (lv[4] - lv[3])];
 }
@@ -328,10 +362,10 @@ export function setValue(set: Pick<WSet, 'weight' | 'reps' | 'duration'>, std: S
 }
 
 /** Logged weight (kg) needed to reach `score` with `reps` reps. Null for rep/time standards. */
-export function weightForScore(exerciseId: string, score: number, reps: number, bw: number, sex: Sex, factor = 1): number | null {
+export function weightForScore(exerciseId: string, score: number, reps: number, bw: number, sex: Sex, factor = 1, ageF = 1): number | null {
   const std = STANDARDS[exerciseId];
   if (!std) return null;
-  const v = valueForScore(score, anchors(std, sex, bw));
+  const v = valueForScore(score, anchors(std, sex, bw)) / ageF;
   const f = reps === 1 ? 1 : 1 + reps / 30;
   if (std.metric === 'kg') return v / f / factor;
   if (std.metric === 'bw') return (v * bw) / f - bw;
@@ -339,9 +373,9 @@ export function weightForScore(exerciseId: string, score: number, reps: number, 
 }
 
 /** Reps or seconds needed for a rep/time standard. */
-export function targetForScore(exerciseId: string, score: number, sex: Sex) {
+export function targetForScore(exerciseId: string, score: number, sex: Sex, ageF = 1) {
   const std = STANDARDS[exerciseId];
-  return std ? valueForScore(score, anchors(std, sex)) : 0;
+  return std ? valueForScore(score, anchors(std, sex)) / ageF : 0;
 }
 
 const cache = new WeakMap<Std, Map<string, number[]>>();
@@ -360,13 +394,15 @@ export interface RankCtx {
   bwAt: (t: number) => number;
   /** logged → standard weight multiplier per exercise; null = not set up yet (unranked) */
   factor?: (exerciseId: string) => number | null;
+  /** age handicap (ageFactor), 1 when no age is set */
+  ageF?: number;
 }
 
-export function setScore(exerciseId: string, set: WSet, bw: number, sex: Sex, factor: number | null = 1) {
+export function setScore(exerciseId: string, set: WSet, bw: number, sex: Sex, factor: number | null = 1, ageF = 1) {
   const std = STANDARDS[exerciseId];
   if (!std || set.type === 'warmup' || factor == null) return 0;
   const v = setValue(factor === 1 ? set : { ...set, weight: (set.weight ?? 0) * factor }, std, bw);
-  return v == null ? 0 : Math.round(scoreFor(v, anchorsCached(std, sex, bw)));
+  return v == null ? 0 : Math.round(scoreFor(v * ageF, anchorsCached(std, sex, bw)));
 }
 
 export interface ExerciseRank {
@@ -388,7 +424,7 @@ export function exerciseRanks(workouts: Workout[], ctx: RankCtx): Map<string, Ex
       if (factor == null) continue;
       for (const s of e.sets) {
         if (!s.done) continue;
-        const score = setScore(e.exerciseId, s, bw, ctx.sex, factor);
+        const score = setScore(e.exerciseId, s, bw, ctx.sex, factor, ctx.ageF ?? 1);
         const cur = out.get(e.exerciseId);
         if (score > 0 && (!cur || score > cur.score)) out.set(e.exerciseId, { exerciseId: e.exerciseId, score, workoutId: w.id, setId: s.id, date: w.start });
       }

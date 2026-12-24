@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LANGS, setLang, t } from '../i18n';
+import { LANGS, loadLang, setLang, t } from '../i18n';
 import { STRINGS } from '../i18n/strings';
 
 describe('translations', () => {
@@ -14,7 +14,8 @@ describe('translations', () => {
     }
   });
 
-  it('translates with variables and falls back to English', () => {
+  it('translates with variables and falls back to English', async () => {
+    await loadLang('cs');
     setLang('cs');
     expect(t('Workout #{n} complete', { n: 7 })).toBe('Trénink č. 7 hotový');
     expect(t('Something not translated')).toBe('Something not translated');

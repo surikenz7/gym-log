@@ -340,6 +340,11 @@ input::-webkit-inner-spin-button {
 }
 
 /* headerless tab pages (Home): content fades out before it reaches the status bar */
+/* year push-up challenge bar at the top: tab pages start below it */
+.has-yc main {
+  --sat: calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 38px);
+}
+
 .top-fade {
   position: absolute;
   inset: 0 0 auto 0;
@@ -657,6 +662,53 @@ input::-webkit-inner-spin-button {
 }
 
 /* while a page scrolls or swipes, looping decorations hold still (see src/lib/animPause.ts) */
+/* Frost cards blur only a smooth gradient: drop that (costly) blur while the page moves */
+.is-moving[data-style='frost'] .cut.bg-card,
+.is-moving[data-style='frost'] .cut-sm.bg-card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* ---------- 3D avatar decorations (components/Decorations.tsx) ---------- */
+@keyframes deco-float {
+  50% { transform: translateY(-7%); }
+}
+@keyframes deco-pulse {
+  50% { transform: scale(0.82); opacity: 0.75; }
+}
+@keyframes deco-sway {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes deco-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes deco-glow {
+  50% { opacity: 0.55; transform: scale(0.94); }
+}
+.deco-float { animation: deco-float 2.6s ease-in-out infinite; }
+.deco-pulse { animation: deco-pulse 1.8s ease-in-out infinite; }
+.deco-sway { animation: deco-sway 3.2s ease-in-out infinite; transform-origin: 50% 85%; }
+.deco-spin { animation: deco-spin 24s linear infinite; }
+.deco-glow { animation: deco-glow 3s ease-in-out infinite; }
+.deco-orbit { animation: deco-spin 14s linear infinite; }
+.is-moving .deco3d * {
+  animation-play-state: paused !important;
+}
+.reduce-motion .deco3d * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deco3d * { animation: none !important; }
+}
+/* long lists: rows far off screen skip layout and paint until they get close */
+.cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+.cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
 .is-moving .animate-ping,
 .is-moving .animate-pulse,
 .is-moving .spin-slow {

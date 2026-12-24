@@ -127,6 +127,8 @@ export interface Settings {
   xpLog?: import('./lib/progress').XpAward[];
   /** used for strength ranks */
   sex?: 'male' | 'female' | null;
+  /** used for strength ranks (age handicap) */
+  birthYear?: number | null;
   theme: ThemeId;
   /** overall look: typography, shapes and decoration */
   style: StyleId;
@@ -135,6 +137,8 @@ export interface Settings {
   textSize?: 'sm' | 'md' | 'lg';
   /** coloured glow at the top of pages */
   glow?: boolean;
+  /** holiday-event snow, hearts… (on by default) */
+  holidayFx?: boolean;
   /** film grain: auto = only in the Raw style */
   grain?: 'auto' | 'on' | 'off';
   /** font override ('style' = whatever the style uses) */
@@ -174,6 +178,8 @@ export interface Settings {
   medals?: { m: string; place: number; of: number }[];
   /** Friends Quests completed */
   duos?: number;
+  /** year push-up challenge you joined (see lib/yearChallenge.ts) */
+  yearChallenge?: import('./lib/yearChallenge').YearChallenge | null;
 }
 
 export type FontId = 'style' | 'system' | 'rounded' | 'serif' | 'condensed' | 'mono';

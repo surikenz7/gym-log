@@ -2,6 +2,8 @@ import { addDays, format, isSameDay, isSameWeek, isToday, startOfWeek } from 'da
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n';
+import { YearCard } from '../components/YearBits';
+import { EventCard } from '../components/EventBits';
 import { Flame, Plus, Upload, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { RankBadge, TierName } from '../components/RankBadge';
@@ -24,7 +26,7 @@ import { tierOf } from '../lib/ranks';
 import { workoutVolume } from '../lib/stats';
 import { fmtDurationLong, fmtVolume } from '../lib/units';
 import { useJourney, useRanks } from '../lib/useProgress';
-import { useSettings } from '../state/settings';
+import { useQuietSettings } from '../state/settings';
 
 /** Your workouts and your friends' in one timeline, newest first (like Hevy's feed). */
 function MixedFeed({ mine }: { mine: Workout[] }) {
@@ -149,7 +151,7 @@ function WeekStrip({ days }: { days: Set<number> }) {
 export function Home() {
   const workouts = useAllWorkouts();
   const nav = useNavigate();
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const hide = settings.hideHome ?? [];
   const journey = useJourney();
   const { ctx, data: ranks } = useRanks();
@@ -260,6 +262,8 @@ export function Home() {
           <CompeteTeaser />
           </div>
         )}
+        {!hide.includes('cards') && <EventCard />}
+        {!hide.includes('cards') && <YearCard wide />}
 
         {workouts && workouts.length === 0 ? (
           <div className="cut bg-card p-5 text-center">

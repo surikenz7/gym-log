@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { Bell, Check, ChevronRight, Languages, Paintbrush, Smartphone, Sparkles, Download, ImageDown, Shield, Trash2, Upload } from 'lucide-react';
+import { Bell, Check, ChevronRight, ExternalLink, FileText, Languages, Paintbrush, Smartphone, Sparkles, Download, ImageDown, Shield, Trash2, Upload } from 'lucide-react';
+import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { REST_OPTIONS } from '../components/ExerciseCard';
@@ -253,9 +254,10 @@ export function Settings() {
               className="w-40 bg-transparent text-right outline-none placeholder:text-muted"
             />
           </Row>
-          <Row label={t('Sex & bodyweight')} icon={<Shield size={20} />} onClick={() => setRankSheet(true)}>
+          <Row label={t('Sex, age & bodyweight')} icon={<Shield size={20} />} onClick={() => setRankSheet(true)}>
             <span className="text-sm text-muted">
               <span>{s.sex ? t(s.sex === 'male' ? 'Male' : 'Female') : t('Not set')}</span>
+              {s.birthYear ? ` · ${new Date().getFullYear() - s.birthYear}` : ''}
               {bw ? ` · ${fmtNum(kgTo(bw, s.weightUnit))} ${s.weightUnit}` : ''}
             </span>
             <ChevronRight size={18} className="text-muted" />
@@ -407,7 +409,20 @@ export function Settings() {
           />
         </Section>
 
-        <Sheet open={rankSheet} onClose={() => setRankSheet(false)} title={t('Sex & bodyweight')}>
+        <Section title={t('Legal')}>
+          {[
+            { label: t('Privacy policy'), url: PRIVACY_URL, icon: <Shield size={20} /> },
+            { label: t('Terms of use'), url: TERMS_URL, icon: <FileText size={20} /> },
+          ].map((l) => (
+            <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-card2">
+              <span className="text-accent">{l.icon}</span>
+              <span className="flex-1">{l.label}</span>
+              <ExternalLink size={16} className="text-muted" />
+            </a>
+          ))}
+        </Section>
+
+        <Sheet open={rankSheet} onClose={() => setRankSheet(false)} title={t('Sex, age & bodyweight')}>
           <div className="px-4 pt-2">
             <RankSetup compact onDone={() => setRankSheet(false)} />
             <div className="mt-3 text-center text-xs text-muted">{t('Used only for strength ranks. Bodyweight is saved to Measures.')}</div>
@@ -418,6 +433,8 @@ export function Settings() {
           <button onClick={tapVersion}>Gym Log · v{__APP_VERSION__}</button>
           <br />
           {t('Exercise data & images: free-exercise-db (public domain)')}
+          <br />
+          {t('Decoration art: Microsoft Fluent Emoji (MIT licence)')}
           <br />
           <ScreenInfo />
         </div>

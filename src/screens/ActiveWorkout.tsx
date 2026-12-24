@@ -15,7 +15,7 @@ import { workoutSetCount, workoutVolume } from '../lib/stats';
 import { fmtDuration, fmtVolume } from '../lib/units';
 import { setKeepAwake } from '../lib/wakelock';
 import { ask, confirmDialog, toast } from '../state/dialog';
-import { useSettings } from '../state/settings';
+import { useSettings, useQuietSettings } from '../state/settings';
 import { newSet, useWorkout } from '../state/workout';
 import type { ActiveWorkout as ActiveWorkoutT, WExercise, Workout } from '../types';
 
@@ -133,7 +133,7 @@ async function notifyTagged(w: Workout, tagged: NonNullable<Workout['tagged']>) 
 function SaveScreen({ open, onBack }: { open: boolean; onBack: () => void }) {
   const active = useWorkout((s) => s.active);
   const finish = useWorkout((s) => s.finish);
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const nav = useNavigate();
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
@@ -253,7 +253,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 export function ActiveWorkout() {
   const { active, open, setOpen, mutate, startRest, discard } = useWorkout();
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const [saving, setSaving] = useState(false);
   const now = useNow(1000, open);
 

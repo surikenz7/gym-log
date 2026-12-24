@@ -273,6 +273,7 @@ function BodyStep() {
   const [fat, setFat] = useState<number | null>(null);
   const [waist, setWaist] = useState<number | null>(null);
   const [arms, setArms] = useState<number | null>(null);
+  const [age, setAge] = useState<number | null>(() => (s.birthYear ? new Date().getFullYear() - s.birthYear : null));
   const [more, setMore] = useState(false);
   const lbs = s.weightUnit === 'lbs';
   const cm = (v: number | null) => (v == null ? null : lbs ? v * 2.54 : v);
@@ -322,8 +323,18 @@ function BodyStep() {
               </Choice>
             ))}
           </div>,
-          <div key="bw" className="mt-3">
+          <div key="bw" className="mt-3 space-y-2">
             {row('Bodyweight', bw, setBw, s.weightUnit)}
+            {row(
+              t('Age'),
+              age,
+              (n) => {
+                setAge(n);
+                s.update({ birthYear: n && n >= 10 && n <= 99 ? new Date().getFullYear() - Math.round(n) : null });
+              },
+              t('yrs'),
+              t('optional'),
+            )}
           </div>,
           more ? (
             <div key="more" className="mt-2 space-y-2">

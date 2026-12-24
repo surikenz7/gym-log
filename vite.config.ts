@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json';
+import { i18nSplit } from './scripts/vite-i18n-split';
 
 /**
  * Where the app lives: GitHub Pages serves it under /gym-log/, hosts with their own
@@ -22,6 +23,7 @@ export default defineConfig(({ mode }) => {
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __NATIVE__: JSON.stringify(native) },
   plugins: [
     react(),
+    i18nSplit(),
     VitePWA({
       disable: native,
       registerType: 'prompt',
@@ -44,10 +46,12 @@ export default defineConfig(({ mode }) => {
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,json,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,json,woff2,webp}'],
         globIgnores: ['splash/**', 'icons/**'],
         // push + notification-tap handlers for message notifications
         importScripts: ['push-sw.js'],
+        // privacy / terms pages are plain HTML, not app routes
+        navigateFallbackDenylist: [/\/legal\//],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
           {

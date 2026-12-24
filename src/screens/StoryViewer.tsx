@@ -7,6 +7,7 @@ import { useAccount } from '../cloud/account';
 import type { Story, StoryView } from '../cloud/stories';
 import { closeStoryUI, markSeen, refreshStories, storyQueue, useStories } from '../cloud/storyStore';
 import { meRef, replyInChat } from '../components/StoryTray';
+import { MoreButton } from '../components/Moderation';
 import { Portal, Sheet } from '../components/ui';
 import { Avatar } from '../components/WorkoutFeed';
 import { t } from '../i18n';
@@ -247,6 +248,14 @@ export function StoryViewer({ uid }: { uid: string }) {
                 <button onClick={() => setMuted((m) => !m)} className="p-1.5" aria-label={t('Sound')}>
                   {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
                 </button>
+              )}
+              {!mine && story && (
+                <MoreButton
+                  target={{ uid: owner, nick: info.nick, kind: 'story', path: `stories/${owner}/items/${story.id}`, text: story.song ? `${story.song.title} · ${story.song.artist}` : undefined }}
+                  className="p-1.5"
+                  onOpen={() => setHeld(true)}
+                  onDone={() => setHeld(false)}
+                />
               )}
               <button onClick={close} className="p-1.5" aria-label={t('Close')}>
                 <X size={26} />

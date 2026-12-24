@@ -6,12 +6,14 @@ import { useNavigate } from 'react-router-dom';
 import { create } from 'zustand';
 import { useAccount } from '../cloud/account';
 import type { Comment, Post } from '../cloud/social';
+import { useSocial } from '../cloud/socialStore';
+import { MoreButton } from './Moderation';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { shareWorkout, workoutImage } from '../lib/shareWorkout';
 import { openStoryEditor } from '../cloud/storyStore';
 import { toast } from '../state/dialog';
-import { useSettings } from '../state/settings';
+import { useSettings, useQuietSettings } from '../state/settings';
 import type { Workout } from '../types';
 import { Sheet } from './ui';
 import { Avatar } from './WorkoutFeed';
@@ -49,7 +51,7 @@ const meRef = () => {
  */
 export function ReactionBar({ owner, w, author, full }: { owner: string | null; w: Workout; author?: { nick: string; avatar?: string | null }; full?: boolean }) {
   const me = useAccount((a) => (a.status === 'signedIn' ? a.uid : null));
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const social_ = !!(owner && me);
   const post = usePost(social_ ? owner : null, w.id);
   const [comments, setComments] = useState(false);
@@ -141,6 +143,7 @@ export function ReactionBar({ owner, w, author, full }: { owner: string | null; 
 
 export function CommentsSheet({ open, onClose, owner, w }: { open: boolean; onClose: () => void; owner: string; w: Workout }) {
   const me = useAccount((a) => a.uid);
+  const blocked = useSocial((s) => s.blocked);
   const nav = useNavigate();
   const [list, setList] = useState<Comment[] | null>(null);
   const [text, setText] = useState('');
@@ -181,7 +184,7 @@ export function CommentsSheet({ open, onClose, owner, w }: { open: boolean; onCl
           {list === null && <div className="py-8 text-center text-sm text-muted">{t('Loading…')}</div>}
           {list?.length === 0 && <div className="py-8 text-center text-sm text-muted">{t('No comments yet. Say something nice 💪')}</div>}
           <AnimatePresence initial={false}>
-            {list?.map((c) => (
+            {list?.filter((c) => !blocked.includes(c.from)).map((c) => (
               <motion.div key={c.id} className="flex items-start gap-3" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
                 <button onClick={() => (onClose(), nav(`/u/${c.from}`))} className="mt-0.5">
                   <Avatar size={36} src={c.avatar ?? null} initial={c.nick} deco={null} />
@@ -197,6 +200,7 @@ export function CommentsSheet({ open, onClose, owner, w }: { open: boolean; onCl
                     <Trash2 size={16} />
                   </button>
                 )}
+                {c.from !== me && <MoreButton target={{ uid: c.from, nick: c.nick, kind: 'comment', path: `posts/${owner}/w/${w.id}/comments/${c.id}`, text: c.text }} className="press p-1 text-muted" size={16} />}
               </motion.div>
             ))}
           </AnimatePresence>

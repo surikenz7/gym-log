@@ -27,7 +27,8 @@ const concat = (...parts) => {
   return out;
 };
 
-const ALLOWED = ['https://surikenz7.github.io', 'http://localhost:5173', 'http://localhost:4173'];
+// website, local dev, and the store apps' WebViews (Android: https://localhost, iOS: capacitor://localhost)
+const ALLOWED = ['https://surikenz7.github.io', 'http://localhost:5173', 'http://localhost:4173', 'https://localhost', 'capacitor://localhost'];
 const cors = (origin) => ({
   'Access-Control-Allow-Origin': ALLOWED.includes(origin) ? origin : ALLOWED[0],
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',

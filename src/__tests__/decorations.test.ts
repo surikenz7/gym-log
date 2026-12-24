@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DECO_ART } from '../components/Decorations';
+import { existsSync } from 'node:fs';
+import { DECO_3D, DECO_FILES } from '../components/Decorations';
 import { DECORATIONS, earnedDecorations, rarityOf, redeemCode } from '../lib/decorations';
 import { computeJourney } from '../lib/progress';
 import type { Workout } from '../types';
@@ -18,9 +19,11 @@ describe('avatar decorations', () => {
     expect(DECORATIONS.length).toBeGreaterThanOrEqual(30);
     expect(new Set(DECORATIONS.map((d) => d.id)).size).toBe(DECORATIONS.length);
     for (const d of DECORATIONS) {
-      expect(DECO_ART[d.id], d.id).toBeTypeOf('function');
+      expect(DECO_3D[d.id], d.id).toBeDefined();
       expect(d.pct).toBeGreaterThan(0);
     }
+    // every picture is in public/decos (made by scripts/deco-art.mjs)
+    for (const f of DECO_FILES) expect(existsSync(`public/decos/${f}.webp`), f).toBe(true);
     expect(rarityOf(95).label).toBe('Common');
     expect(rarityOf(0.05).label).toBe('Mythic');
   });

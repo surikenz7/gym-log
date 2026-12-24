@@ -15,7 +15,7 @@ export async function afterDedupe(r: DedupeResult) {
   toast(`🧹 ${describeDedupe(r)}`);
 }
 
-const KV_ACCOUNT = 'cloudAccount';
+export const KV_ACCOUNT = 'cloudAccount';
 
 export type CloudStatus = 'off' | 'loading' | 'signedOut' | 'signedIn';
 
@@ -40,9 +40,9 @@ export const useAccount = create<AccountState>(() => ({
 }));
 
 export const NICK_RE = /^[a-zA-Z0-9_.]{3,20}$/;
-const emailOf = (nick: string) => `${nick.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
+export const emailOf = (nick: string) => `${nick.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
 
-function friendly(e: unknown): string {
+export function friendly(e: unknown): string {
   const code = (e as { code?: string })?.code ?? '';
   if (code.includes('email-already-in-use')) return 'That nickname is taken';
   if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Wrong nickname or password';
@@ -98,7 +98,7 @@ export async function backupNow(): Promise<boolean> {
  * Removes this account's data from the phone (it lives on in the cloud), so the next person to
  * log in starts clean and accounts never mix. Look & feel settings stay.
  */
-async function wipeLocalData() {
+export async function wipeLocalData() {
   await db.transaction('rw', [db.workouts, db.routines, db.folders, db.exercises, db.measures], async () => {
     await Promise.all([db.workouts.clear(), db.routines.clear(), db.folders.clear(), db.exercises.clear(), db.measures.clear()]);
   });
@@ -151,11 +151,20 @@ export async function signOut() {
 
 let running: Promise<void> | null = null;
 let again = false;
+/** Set while the account is being deleted, so no sync recreates what's being removed. */
+let deleting = false;
+
+/** Stops new syncs and waits for one that's already going. */
+export async function holdSync(on: boolean) {
+  deleting = on;
+  again = false;
+  while (on && running) await running;
+}
 
 /** Runs a sync (coalescing overlapping requests). `profile` is the public summary to publish. */
 export function requestSync(profile: Record<string, unknown> | null) {
   const { uid, status } = useAccount.getState();
-  if (status !== 'signedIn' || !uid || !navigator.onLine) return;
+  if (status !== 'signedIn' || !uid || !navigator.onLine || deleting) return;
   if (running) {
     again = true;
     return;

@@ -9,6 +9,7 @@ import { addDays, addMonths, startOfMonth } from 'date-fns';
 import { monthId, weekId, weekStart } from '../lib/compete';
 import { useJourney, useLatestBodyweight, useRanks } from '../lib/useProgress';
 import { useSettings } from '../state/settings';
+import { computeYc, workoutPushUps } from '../lib/yearChallenge';
 import { afterDedupe, initAccount, requestSync, useAccount } from './account';
 import { dedupeLocal, dedupeTotal } from './dedupe';
 import { trackChanges } from './sync';
@@ -88,8 +89,10 @@ export function CloudSync() {
       ...questStats(workouts ?? [], { typeOf, muscleOf: (id) => getExercise(id).muscle }),
       // XP this week / month (workouts + challenges, quests, battles): the league's XP table
       ...xpPeriods(journey, workouts ?? [], settings.xpLog ?? []),
+      // year push-up challenge: days done and streak (shown on your profile)
+      yc: settings.yearChallenge ? ycSummary(settings.yearChallenge, workouts ?? []) : null,
     };
-  }, [journey, ranks?.overall, nick, settings.avatar, settings.deco, settings.theme, settings.decos, settings.privateProfile, workouts, bw, settings.sex, settings.medals, settings.xpLog]);
+  }, [journey, ranks?.overall, nick, settings.avatar, settings.deco, settings.theme, settings.decos, settings.privateProfile, workouts, bw, settings.sex, settings.medals, settings.xpLog, settings.yearChallenge]);
 
   useEffect(() => {
     if (status !== 'signedIn') return;
@@ -121,4 +124,9 @@ export function CloudSync() {
   }, [status, journey, ranks?.overall, settings.avatar, settings.deco]);
 
   return null;
+}
+
+function ycSummary(c: import('../lib/yearChallenge').YearChallenge, workouts: import('../types').Workout[]) {
+  const s = computeYc(c, workoutPushUps(workouts, c.year, (id) => getExercise(id).name));
+  return { year: c.year, days: s.completed, streak: s.streak };
 }

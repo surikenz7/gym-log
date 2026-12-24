@@ -17,7 +17,7 @@ import { workoutVolume } from '../lib/stats';
 import { fmtDurationLong, kgTo } from '../lib/units';
 import { useJourney, useRanks } from '../lib/useProgress';
 import { toast } from '../state/dialog';
-import { useSettings } from '../state/settings';
+import { useSettings, useQuietSettings } from '../state/settings';
 import { SocialCard } from './SocialHub';
 import { t } from '../i18n';
 
@@ -68,7 +68,7 @@ type WeekMetric = 'duration' | 'volume' | 'reps';
 
 export function Profile() {
   const nav = useNavigate();
-  const settings = useSettings();
+  const settings = useQuietSettings();
   const workouts = useAllWorkouts() ?? [];
   const [metric, setMetric] = useState<WeekMetric>('duration');
   const journey = useJourney();

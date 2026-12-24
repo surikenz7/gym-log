@@ -147,11 +147,11 @@ export function Ranks() {
             <div className="label mb-2 mt-8">{t('How ranks work')}</div>
             <div className="cut-sm bg-card p-4 text-sm text-white/80">
               <p>
-                Every working set gets a score from 0 to 1000 based on your estimated one-rep max (Epley) compared with lifters of your current bodyweight and sex, so changing your bodyweight re-ranks every lift. Each exercise is ranked by its best
+                Every working set gets a score from 0 to 1000 based on your estimated one-rep max (Epley) compared with gym-goers of your bodyweight, sex and age (teens and lifters over 40 get the age handicap powerlifting uses), so changing your bodyweight re-ranks every lift. Each exercise is ranked by its best
                 set; warm-ups and sets over 30 reps don’t count. A muscle group takes its best exercise, and your overall rank averages your ranked groups.
               </p>
               <p className="mt-2 text-muted">
-                Standards come from crowd-sourced bodyweight tables of millions of logged lifts ({LEVEL_NAMES.slice(1, 6).join(' → ').toLowerCase()}, stronger than about 5 / 20 / 50 / 80 / 95 % of lifters). Olympian is beyond elite. {Object.keys(STANDARDS).length} exercises are ranked.
+                Standards come from crowd-sourced bodyweight tables of millions of logged lifts ({LEVEL_NAMES.slice(1, 6).join(' → ').toLowerCase()}), scaled to everyday gym-goers (machines and cables a bit more, since stacks differ between gyms). Bronze beats about 5 % of gym-goers, Silver 15 %, Gold 30 %, Platinum half of them, Diamond 70 %, Master 85 %, Colossus 95 %, and Apex is the top 1 %. {Object.keys(STANDARDS).length} exercises are ranked.
               </p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {TIERS.map((t) => (
@@ -168,7 +168,7 @@ export function Ranks() {
           </>
         )}
       </div>
-      <Sheet open={edit} onClose={() => setEdit(false)} title={t('Sex & bodyweight')}>
+      <Sheet open={edit} onClose={() => setEdit(false)} title={t('Sex, age & bodyweight')}>
         <div className="px-4 pt-2">
           <RankSetup compact onDone={() => setEdit(false)} />
         </div>

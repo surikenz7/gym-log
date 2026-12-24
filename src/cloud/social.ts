@@ -49,6 +49,8 @@ export interface PublicProfile {
   /** Friends Quest stats: this week, average week */
   qw?: QuestWeek;
   qa?: QuestAvg;
+  /** year push-up challenge, when joined */
+  yc?: { year: number; days: number; streak: number } | null;
 }
 
 export type FollowStatus = 'none' | 'pending' | 'accepted';

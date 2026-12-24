@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import App from './App';
-import { setLang, type LangId } from './i18n';
+import { lastLang, loadLang, setLang, type LangId } from './i18n';
 import { loadSettings, useSettings } from './state/settings';
 import { THEMES } from './lib/theme';
 import type { ThemeId } from './types';
@@ -11,6 +11,7 @@ import { useLibrary } from './lib/exercises';
 import { unlockAudio } from './lib/sound';
 import { startOrientationLock } from './lib/orientation';
 import { IS_NATIVE } from './lib/platform';
+import { setPreviewEvent } from './lib/events';
 // every subset (latin-ext for Czech/Polish…, cyrillic for Ukrainian) — each is only downloaded when a page needs it
 import '@fontsource/oswald/500.css';
 import '@fontsource/oswald/600.css';
@@ -42,15 +43,32 @@ function LangRoot() {
   const lang = useSettings((s) => s.lang ?? 'auto');
   const [key, setKey] = React.useState(lang);
   React.useEffect(() => {
-    setLang(lang as LangId | 'auto');
-    setKey(lang);
+    let live = true;
+    void loadLang(lang as LangId | 'auto').then(() => {
+      if (!live) return;
+      setLang(lang as LangId | 'auto');
+      setKey(lang);
+    });
+    return () => {
+      live = false;
+    };
   }, [lang]);
   return <App key={key} />;
 }
 
-Promise.all([loadSettings(), loadActiveWorkout(), useLibrary.getState().reload()]).finally(() => {
+// start downloading the language used last time right away; the saved choice (almost always the same) is awaited below
+void loadLang(lastLang());
+Promise.all([loadSettings(), loadActiveWorkout(), useLibrary.getState().reload()])
+  .then(() => loadLang(useSettings.getState().lang as LangId | 'auto' | undefined))
+  .finally(() => {
   // ?theme=venom (from Settings → "Home Screen icon") preselects a colour before adding to the Home Screen
   const theme = new URLSearchParams(location.search).get('theme') as ThemeId | null;
+  // ?event=halloween previews a holiday event (testing aid; ?event=off ends it)
+  const ev = new URLSearchParams(location.search).get('event');
+  if (ev) {
+    setPreviewEvent(ev);
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
   if (theme && theme in THEMES) {
     useSettings.getState().update({ theme });
     history.replaceState(null, '', location.pathname + location.hash);

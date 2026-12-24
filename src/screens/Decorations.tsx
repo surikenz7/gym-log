@@ -12,6 +12,10 @@ import { monthlyBadges } from '../lib/compete';
 import { computeJourney } from '../lib/progress';
 import { haptic } from '../lib/haptics';
 import { useAllWorkouts } from '../lib/hooks';
+import { completedEvents } from '../lib/events';
+import { eventCtx } from '../lib/useEvent';
+import { computeYc, workoutPushUps, type DayInfo, type YearChallenge } from '../lib/yearChallenge';
+import type { Workout } from '../types';
 import { fanfare } from '../lib/sound';
 import { useJourney, useRanks } from '../lib/useProgress';
 import { toast } from '../state/dialog';
@@ -26,6 +30,18 @@ export async function revokeHistoryDecorations() {
   const keep = (s.decos ?? []).filter((id) => !HISTORY_BASED.has(id) || earned.has(id));
   if (keep.length === (s.decos ?? []).length) return;
   s.update({ decos: keep, deco: s.deco && keep.includes(s.deco) ? s.deco : null });
+}
+
+/** Year push-up challenge milestones (catch-up days count, except for "every single day"). */
+function ycExtras(c: YearChallenge | null | undefined, workouts: Workout[]) {
+  if (!c) return {};
+  const st = computeYc(c, workoutPushUps(workouts, c.year, (id) => getExercise(id).name));
+  const ok = (d: DayInfo) => d.status === 'done' || d.status === 'caught';
+  return {
+    ycDays: st.completed,
+    ycJan: st.days.slice(0, 31).every(ok),
+    ycYear: st.days.every((d) => d.status === 'done'),
+  };
 }
 
 export function unlockDecoration(id: string) {
@@ -66,6 +82,10 @@ export function DecoSync() {
       bestPlace: places.length ? Math.min(...places) : 0,
       duos: s.duos ?? 0,
       monthBadges: monthlyBadges(workouts, { typeOf, muscleOf: (id) => getExercise(id).muscle }).length,
+      ...ycExtras(s.yearChallenge, workouts),
+      events: completedEvents(workouts, eventCtx)
+        .filter((p) => p.complete)
+        .map((p) => p.ev.id),
     };
     // Rank decorations follow the best overall rank reached by finishing workouts. Trying out another
     // bodyweight or sex re-ranks you on screen, but doesn't unlock (or keep) them.
@@ -101,7 +121,7 @@ export function DecoSync() {
     haptic('success');
     fanfare();
     toast(`🎁 New decoration: ${fresh.map((id) => decoById(id)?.name).join(', ')}`);
-  }, [journey, workouts, data?.overall, from, loading, ctx, routines, measures, account, following, settings.name, settings.avatar, settings.shared, settings.medals, settings.duos]);
+  }, [journey, workouts, data?.overall, from, loading, ctx, routines, measures, account, following, settings.name, settings.avatar, settings.shared, settings.medals, settings.duos, settings.yearChallenge]);
   return null;
 }
 
@@ -132,6 +152,7 @@ function Card({ d, unlocked, equipped, onTap, i }: { d: Decoration; unlocked: bo
       )}
       <div className="mt-4 text-[13px] font-semibold leading-tight">{secret ? '???' : d.name}</div>
       <div className="mt-0.5 text-[10px] leading-tight text-muted">{t((secret ? d.hint : d.how) ?? '')}</div>
+      {d.kind === 'event' && <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-warn">{t('Limited')}</div>}
       <div className="mt-1.5 flex items-center gap-1 text-[10px] font-bold" style={{ color: r.color }}>
         {r.label} · {fmtPct(d.pct)}
       </div>

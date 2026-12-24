@@ -12,10 +12,24 @@ interface SocialState {
   quests: Quest[];
   /** 1-on-1 battles (see social.ts) */
   duels: Duel[];
+  /** people I blocked: their chats, requests and activity are hidden (the security rules stop new ones) */
+  blocked: string[];
 }
 
 /** Live friends / requests / messages / activity for the signed-in user. */
-export const useSocial = create<SocialState>(() => ({ chats: [], followers: [], inbox: [], quests: [], duels: [] }));
+export const useSocial = create<SocialState>(() => ({ chats: [], followers: [], inbox: [], quests: [], duels: [], blocked: [] }));
+
+/** The lists as Firestore sent them; what's shown is these minus blocked people. */
+let raw: { chats: Chat[]; followers: Follower[]; inbox: InboxItem[] } = { chats: [], followers: [], inbox: [] };
+function show(me: string, next: Partial<typeof raw> = {}) {
+  raw = { ...raw, ...next };
+  const b = new Set(useSocial.getState().blocked);
+  useSocial.setState({
+    chats: raw.chats.filter((c) => !c.members.some((m) => m !== me && b.has(m))),
+    followers: raw.followers.filter((f) => !b.has(f.uid)),
+    inbox: raw.inbox.filter((i) => !b.has(i.from)),
+  });
+}
 
 export function useBadges() {
   const uid = useAccount((a) => a.uid);
@@ -32,7 +46,8 @@ export function SocialSync() {
   useEffect(() => {
     resetBannerState();
     if (status !== 'signedIn' || !uid) {
-      useSocial.setState({ chats: [], followers: [], inbox: [], quests: [], duels: [] });
+      raw = { chats: [], followers: [], inbox: [] };
+      useSocial.setState({ chats: [], followers: [], inbox: [], quests: [], duels: [], blocked: [] });
       return;
     }
     let stops: (() => void)[] = [];
@@ -41,13 +56,11 @@ export function SocialSync() {
       if (dead) return;
       stops = [
         s.watchChats(uid, (chats) => {
-          useSocial.setState({ chats });
-          noticeNewMessages(uid, chats);
+          show(uid, { chats });
+          noticeNewMessages(uid, useSocial.getState().chats);
         }),
-        s.watchCollection<Omit<Follower, 'uid'>>(['users', uid, 'followers'], (rows) =>
-          useSocial.setState({ followers: rows.map(({ id, ...r }) => ({ uid: id, ...r })).sort((a, b) => b.at - a.at) }),
-        ),
-        s.watchCollection<Omit<InboxItem, 'id'>>(['users', uid, 'inbox'], (rows) => useSocial.setState({ inbox: rows.sort((a, b) => b.at - a.at).slice(0, 60) })),
+        s.watchCollection<Omit<Follower, 'uid'>>(['users', uid, 'followers'], (rows) => show(uid, { followers: rows.map(({ id, ...r }) => ({ uid: id, ...r })).sort((a, b) => b.at - a.at) })),
+        s.watchCollection<Omit<InboxItem, 'id'>>(['users', uid, 'inbox'], (rows) => show(uid, { inbox: rows.sort((a, b) => b.at - a.at).slice(0, 60) })),
         s.watchQuests(uid, (all) => {
           // battles share the collection with Friends Quests
           const isDuel = (q: object) => (q as { type?: string }).type === 'duel';
@@ -59,6 +72,15 @@ export function SocialSync() {
           if (done > (st.duos ?? 0)) st.update({ duos: done });
         }),
       ];
+      void import('./moderation').then((m) => {
+        if (dead) return;
+        stops.push(
+          m.watchBlocks(uid, (blocked) => {
+            useSocial.setState({ blocked });
+            show(uid);
+          }),
+        );
+      });
       void import('./league').then((l) => l.settleLeague(uid)).catch(() => {});
       void import('./push').then((p) => p.refreshPush(uid));
       // follows made before requests existed

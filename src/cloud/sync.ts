@@ -4,6 +4,7 @@ import { loadSettings } from '../state/settings';
 import type { Folder, Exercise, Measure, Routine, Settings, Workout } from '../types';
 import { dedupeLocal, type DedupeResult } from './dedupe';
 import { firebase } from './firebase';
+import { mergeYc } from '../lib/yearChallenge';
 
 /**
  * Two-way sync between this device (IndexedDB) and Firestore.
@@ -140,7 +141,12 @@ export async function syncNow(uid: string, profile: Record<string, unknown> | nu
         await db.folders.bulkPut(b.folders ?? []);
         await db.exercises.bulkPut(b.exercises ?? []);
         await db.measures.bulkPut(b.measures ?? []);
-        if (b.settings) await setKv(KV_SETTINGS, { ...(await getKv<object>(KV_SETTINGS)), ...b.settings });
+        if (b.settings) {
+          const local = await getKv<Partial<Settings>>(KV_SETTINGS);
+          // push-ups added on two phones: keep the higher count of each day instead of one phone's copy
+          const yc = 'yearChallenge' in b.settings ? { yearChallenge: mergeYc(local?.yearChallenge, b.settings.yearChallenge) } : {};
+          await setKv(KV_SETTINGS, { ...local, ...b.settings, ...yc });
+        }
       });
       await loadSettings();
       await useLibrary.getState().reload();

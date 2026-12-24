@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import { uid } from '../lib/id';
-import { LEVEL_NAMES, standardFor, targetForScore, tierIndex, TIERS, weightForScore, type Sex } from '../lib/ranks';
+import { ageOf, LEVEL_NAMES, standardFor, targetForScore, tierIndex, TIERS, weightForScore, type Sex } from '../lib/ranks';
 import { fmtDuration, fmtNum, kgTo, toKg } from '../lib/units';
 import { useLatestBodyweight, useRankCtx } from '../lib/useProgress';
 import { toast } from '../state/dialog';
@@ -14,19 +14,21 @@ import { NumInput } from './inputs';
 import { RankBadge, TierBar, TierName } from './RankBadge';
 import { t } from '../i18n';
 
-/** Asks for the two things ranks depend on: sex and bodyweight (saved as a Measures entry). */
+/** Asks for what ranks depend on: sex, bodyweight (saved as a Measures entry) and, optionally, age. */
 export function RankSetup({ onDone, compact }: { onDone?: () => void; compact?: boolean }) {
   const s = useSettings();
   const latest = useLatestBodyweight();
   const [sex, setSex] = useState<Sex | null>(s.sex ?? null);
   const [bw, setBw] = useState<number | null>(null);
+  const [age, setAge] = useState<number | null>(ageOf(s.birthYear));
   useEffect(() => {
     if (latest) setBw(+kgTo(latest, s.weightUnit).toFixed(1));
   }, [latest, s.weightUnit]);
 
   const save = async () => {
     if (!sex || !bw) return toast(t('Pick your sex and enter your bodyweight'));
-    s.update({ sex });
+    if (age != null && (age < 10 || age > 99)) return toast(t('Enter an age between 10 and 99'));
+    s.update({ sex, birthYear: age ? new Date().getFullYear() - Math.round(age) : null });
     const kg = toKg(bw, s.weightUnit);
     if (!latest || Math.abs(latest - kg) > 0.05) await db.measures.add({ id: uid(), date: Date.now(), weight: kg });
     onDone?.();
@@ -39,7 +41,7 @@ export function RankSetup({ onDone, compact }: { onDone?: () => void; compact?: 
           <Lock size={18} className="text-accent" />
           <div>
             <div className="font-display text-lg font-bold">{t('Unlock your ranks')}</div>
-            <div className="text-sm text-muted">{t('Ranks compare your lifts to strength standards for your sex and bodyweight.')}</div>
+            <div className="text-sm text-muted">{t('Ranks compare your lifts with other gym-goers of your sex, bodyweight and age.')}</div>
           </div>
         </div>
       )}
@@ -54,6 +56,13 @@ export function RankSetup({ onDone, compact }: { onDone?: () => void; compact?: 
         <span className="flex-1 text-sm text-muted">{t('Bodyweight')}</span>
         <NumInput value={bw} onChange={setBw} placeholder="0" className="!w-24 !text-right text-lg" />
         <span className="text-sm text-muted">{s.weightUnit}</span>
+      </label>
+      <label className="mt-2 flex items-center gap-3 cut-sm bg-card2 px-4 py-1.5">
+        <span className="flex-1 text-sm text-muted">
+          {t('Age')} <span className="text-[11px]">({t('optional')})</span>
+        </span>
+        <NumInput value={age} onChange={setAge} placeholder="—" className="!w-24 !text-right text-lg" />
+        <span className="w-6 text-sm text-muted">{t('yrs')}</span>
       </label>
       <button onClick={save} className="press cut-sm grad mt-3 w-full py-3 font-display text-lg font-bold tracking-wider">
         {t('Save')}
@@ -110,16 +119,16 @@ export function ExerciseRankCard({ exerciseId, score }: { exerciseId: string; sc
   const cols = std.iso ? [8, 12, 15] : [1, 5, 10];
   const target = (min: number, reps: number) => {
     if (isWeight) {
-      const kg = weightForScore(exerciseId, min, reps, bw, ctx.sex, factor)!;
+      const kg = weightForScore(exerciseId, min, reps, bw, ctx.sex, factor, ctx.ageF ?? 1)!;
       if (std.metric === 'bw' && kg <= 0) return 'BW'; // bodyweight alone is enough
       return `${std.metric === 'bw' ? '+' : ''}${fmtW(loadable(kg, s), s)} ${s.weightUnit}`;
     }
-    const v = Math.ceil(targetForScore(exerciseId, min, ctx.sex));
+    const v = Math.ceil(targetForScore(exerciseId, min, ctx.sex, ctx.ageF ?? 1));
     return std.metric === 'seconds' ? fmtDuration(v) : `${v} reps`;
   };
   /** reps at bodyweight (no added weight) that reach a score, for pull-ups/dips */
   const bwReps = (min: number) => {
-    const v = targetForScore(exerciseId, min, ctx.sex);
+    const v = targetForScore(exerciseId, min, ctx.sex, ctx.ageF ?? 1);
     // a single rep counts as exactly bodyweight (Epley treats 1 rep as the 1RM)
     return v <= 1 ? 1 : Math.max(2, Math.ceil(30 * (v - 1) - 1e-9));
   };

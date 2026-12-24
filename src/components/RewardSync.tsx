@@ -8,6 +8,10 @@ import { getExercise, typeOf } from '../lib/exercises';
 import { useAllWorkouts } from '../lib/hooks';
 import { XP_REWARD, type XpAward } from '../lib/progress';
 import { fanfare } from '../lib/sound';
+import { computeYc, workoutPushUps } from '../lib/yearChallenge';
+import { completedEvents } from '../lib/events';
+import { eventCtx } from '../lib/useEvent';
+import { YC_DAY_XP, YC_LATE_XP } from './YearBits';
 import { prCounts } from '../lib/stats';
 import { useLatestBodyweight } from '../lib/useProgress';
 import { toast } from '../state/dialog';
@@ -32,6 +36,7 @@ export function RewardSync() {
   const medals = useSettings((s) => s.medals);
   const sex = useSettings((s) => s.sex);
   const bw = useLatestBodyweight();
+  const yc = useSettings((s) => s.yearChallenge);
 
   useEffect(() => {
     if (!workouts) return;
@@ -68,6 +73,20 @@ export function RewardSync() {
       if (md.place >= 1 && md.place <= 3)
         add(`lg:${md.m}`, XP_REWARD.league[md.place - 1], 'Friends league: #{n} in {month}', { n: md.place, month: format(new Date(`${md.m}-01T12:00:00`), 'MMMM') });
 
+    // year push-up challenge: every finished day (less for days caught up later)
+    if (yc) {
+      const st = computeYc(yc, workoutPushUps(workouts, yc.year, (id) => getExercise(id).name));
+      for (const d of st.days) {
+        if (d.status === 'done') add(`yc:${yc.year}:${d.day}`, YC_DAY_XP, 'Push-up year: day {n}', { n: d.day });
+        else if (d.status === 'caught') add(`yc:${yc.year}:${d.day}`, YC_LATE_XP, 'Push-up year: day {n} caught up', { n: d.day });
+      }
+    }
+
+    // holiday events: every finished challenge (only recent events: the log forgets after a year)
+    for (const p of completedEvents(workouts, eventCtx, now))
+      if (p.ev.end > now.getTime() - 60 * 864e5)
+        p.rows.forEach((r, i) => r.done && add(`ev:${p.ev.key}:${i}`, r.c.xp, 'Event challenge: {name}', { name: t(r.c.title) }));
+
     if (uid) {
       for (const q of quests) if (q.done) add(`q:${q.id}`, XP_REWARD.quest, 'Friends Quest with @{nick}', { nick: q.nicks[q.members.find((m) => m !== uid)!] ?? '' });
       for (const d of duels) {
@@ -89,11 +108,11 @@ export function RewardSync() {
     if (!add2.length) return;
     // keep a year of history
     const keepFrom = Date.now() - 400 * 864e5;
-    latest.update({ xpLog: [...(latest.xpLog ?? []).filter((a) => a.at >= keepFrom || a.id.startsWith('lg:')), ...add2] });
+    latest.update({ xpLog: [...(latest.xpLog ?? []).filter((a) => a.at >= keepFrom || a.id.startsWith('lg:') || a.id.startsWith('yc:')), ...add2] });
     const total = add2.reduce((n, a) => n + a.xp, 0);
     toast(add2.length === 1 ? `+${total} XP · ${awardText(add2[0])}` : t('+{n} XP from challenges and battles', { n: total }));
     if (latest.celebrations !== false) fanfare();
-  }, [workouts, quests, duels, uid, medals]);
+  }, [workouts, quests, duels, uid, medals, yc]);
 
   // battles: settle the ones whose week is over, drop unanswered or long-finished ones
   useEffect(() => {

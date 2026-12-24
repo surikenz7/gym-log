@@ -29,7 +29,12 @@ service cloud.firestore {
       let f = /databases/$(database)/documents/users/$(uid)/followers/$(request.auth.uid);
       return exists(f) && get(f).data.status == 'accepted';
     }
-    function canSee(uid) { return signedIn() && (me() == uid || !isPrivate(uid) || approved(uid)); }
+    // users/{uid}/private/blocks = { uids: [...] }: people uid blocked (only uid can read the list)
+    function blockedBy(uid) {
+      let b = /databases/$(database)/documents/users/$(uid)/private/blocks;
+      return exists(b) && me() in get(b).data.get('uids', []);
+    }
+    function canSee(uid) { return signedIn() && (me() == uid || (!blockedBy(uid) && (!isPrivate(uid) || approved(uid)))); }
 
     match /users/{uid} {
       // public profile card (name, picture, level, rank) — like Instagram, visible even if private
@@ -52,26 +57,29 @@ service cloud.firestore {
       // followers / follow requests
       match /followers/{fid} {
         allow read: if signedIn();
-        allow create: if signedIn() && me() == fid && (request.resource.data.status == 'pending' || !isPrivate(uid));
+        allow create: if signedIn() && me() == fid && !blockedBy(uid) && (request.resource.data.status == 'pending' || !isPrivate(uid));
         allow update: if signedIn() && me() == uid;
         allow delete: if signedIn() && (me() == uid || me() == fid);
       }
       // activity: tags, new followers, accepted requests
       match /inbox/{id} {
         allow read, update, delete: if signedIn() && me() == uid;
-        allow create: if signedIn() && request.resource.data.from == me();
+        allow create: if signedIn() && request.resource.data.from == me() && !blockedBy(uid);
       }
     }
 
     // direct messages and snaps between two people
     match /chats/{cid} {
       allow read: if signedIn() && (resource == null || me() in resource.data.members);
-      allow create: if signedIn() && me() in request.resource.data.members && request.resource.data.members.size() == 2;
+      allow create: if signedIn() && me() in request.resource.data.members && request.resource.data.members.size() == 2
+        && !blockedBy(request.resource.data.members[0]) && !blockedBy(request.resource.data.members[1]);
       allow update: if signedIn() && me() in resource.data.members;
       match /messages/{mid} {
         allow read, update, delete: if signedIn() && me() in get(/databases/$(database)/documents/chats/$(cid)).data.members;
         allow create: if signedIn() && request.resource.data.from == me()
-          && me() in get(/databases/$(database)/documents/chats/$(cid)).data.members;
+          && me() in get(/databases/$(database)/documents/chats/$(cid)).data.members
+          && !blockedBy(get(/databases/$(database)/documents/chats/$(cid)).data.members[0])
+          && !blockedBy(get(/databases/$(database)/documents/chats/$(cid)).data.members[1]);
       }
     }
 
@@ -82,6 +90,8 @@ service cloud.firestore {
       allow create: if canSee(owner) && request.resource.data.get('likes', {}).keys().hasOnly([me()]);
       allow update: if canSee(owner)
         && request.resource.data.get('likes', {}).diff(resource.data.get('likes', {})).affectedKeys().hasOnly([me()]);
+      // the owner removes the whole thing when deleting the account
+      allow delete: if signedIn() && me() == owner;
       match /comments/{cid} {
         allow read: if canSee(owner);
         allow create: if canSee(owner) && request.resource.data.from == me()
@@ -93,7 +103,8 @@ service cloud.firestore {
     // weekly Friends Quests between two people
     match /quests/{qid} {
       allow read: if signedIn() && (resource == null || me() in resource.data.members);
-      allow create: if signedIn() && me() in request.resource.data.members && request.resource.data.members.size() == 2;
+      allow create: if signedIn() && me() in request.resource.data.members && request.resource.data.members.size() == 2
+        && !blockedBy(request.resource.data.members[0]) && !blockedBy(request.resource.data.members[1]);
       allow update, delete: if signedIn() && me() in resource.data.members;
     }
 
@@ -110,6 +121,14 @@ service cloud.firestore {
           allow delete: if signedIn() && me() == owner;
         }
       }
+    }
+
+    // reports of users / content: anyone signed in can file one, nobody can read them in the app
+    // (review them in the Firebase console → Firestore → reports)
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.from == me()
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 100
+        && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
     }
 
     // where to deliver message notifications (only the push relay can actually send to them)
@@ -150,3 +169,23 @@ can only notify the other member of a chat the sender is in.
    ```
 4. Put the printed `https://gym-log-push.<you>.workers.dev` address into `PUSH_URL` in `src/cloud/config.ts`.
 5. On the iPhone (app added to the Home Screen, iOS 16.4+): **Settings → Notifications → Message notifications**.
+
+## 7. Reports (needed for the App Store and Google Play)
+People can report a user, chat, comment, story or workout (⋯ button) and block users. The stores expect you to
+act on reports **within 24 hours**.
+
+1. Firebase console → **Firestore Database → Data → `reports`**. Each report has `from` (who reported), `target`
+   (who was reported), `kind`, `reason`, `path` (where the content is) and `text` (a copy of it).
+2. To remove content: open the `path`, delete the document.
+3. To ban someone: **Authentication → Users** → find the `target` uid → ⋮ → **Disable account**. Then delete their
+   `users/{uid}` document so their profile disappears.
+4. Delete the report when it's handled.
+
+Tip: open the console once a day, or bookmark the `reports` collection on your phone.
+
+## 8. Legal pages
+`public/legal/` holds the privacy policy, terms and account-deletion page, published with the website at
+`https://surikenz7.github.io/gym-log/legal/privacy.html` (and `terms.html`, `delete-account.html`).
+Replace `[YOUR NAME]` and `[CONTACT EMAIL]` in all three before submitting to the stores. These URLs are what you
+enter in App Store Connect (Privacy Policy URL) and Play Console (Privacy policy, Delete account URL).
+
