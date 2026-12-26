@@ -11,6 +11,7 @@ import { RankBadge, TierName } from '../components/RankBadge';
 import { RatingPill, PhotoStrip, TaggedChips, useFriendProfiles } from '../components/WorkoutExtras';
 import { Avatar, WorkoutCard } from '../components/WorkoutFeed';
 import { ReactionBar } from '../components/Reactions';
+import { DecoCollection } from '../components/DecoSheet';
 import { MoreButton, setBlocked, useIsBlocked } from '../components/Moderation';
 import { NoteBubble, NoteView } from '../components/StoryTray';
 import { openStory, useStories, useStoryRing } from '../cloud/storyStore';
@@ -61,7 +62,7 @@ export function SocialCard() {
         <div className="flex -space-x-3">
           {(friends ?? []).slice(0, 4).map((f) => (
             <div key={f.uid} className="rounded-full ring-2 ring-card">
-              <Avatar size={34} src={f.avatar ?? null} initial={f.nick} deco={null} />
+              <Avatar size={34} src={f.avatar ?? null} initial={f.nick} deco={f.deco ?? null} />
             </div>
           ))}
         </div>
@@ -238,7 +239,7 @@ function MessagesTab() {
           <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4" data-no-swipe>
             {friends.map((f) => (
               <button key={f.uid} onClick={() => nav(`/chat/${f.uid}`)} className="press flex w-16 shrink-0 flex-col items-center gap-1">
-                <Avatar size={52} src={f.avatar ?? null} initial={f.nick} deco={null} />
+                <Avatar size={52} src={f.avatar ?? null} initial={f.nick} deco={f.deco ?? null} />
                 <span className="w-full truncate text-center text-[11px]">@{f.nick}</span>
               </button>
             ))}
@@ -450,7 +451,7 @@ export function FriendProfile() {
               }}
               className="press"
             >
-              <Avatar size={104} src={p.avatar ?? null} initial={p.nick} deco={ring ? null : (p.deco ?? null)} story={ring} />
+              <Avatar size={104} src={p.avatar ?? null} initial={p.nick} deco={p.deco ?? null} story={ring} />
             </button>
           </div>
           <NoteView entry={noteOpen ? entry : null} onClose={() => setNoteOpen(false)} />
@@ -460,11 +461,17 @@ export function FriendProfile() {
           <div className="mt-1 flex items-center gap-2">
             <span className="grad rounded px-1.5 py-0.5 font-display text-xs font-bold">LVL {p.level ?? 1}</span>
             <span className="font-display text-sm uppercase tracking-wider text-white/70">{p.title}</span>
+            {p.supporter ? <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-xs font-bold text-rose-300">❤ {t(p.supporter === 3 ? 'Legend Supporter' : p.supporter === 2 ? 'Golden Supporter' : 'Supporter')}</span> : null}
           </div>
           {p.yc && p.yc.days > 0 && (
             <div className="mt-2 rounded-full bg-card2 px-3 py-1 text-xs font-semibold">
               💪 {t('Push-up year {y}', { y: p.yc.year })}: {t('{n} days done', { n: p.yc.days })}
               {p.yc.streak > 1 && <span className="text-muted"> · 🔥 {p.yc.streak}</span>}
+            </div>
+          )}
+          {!!p.decoIds?.length && (
+            <div className="cut-sm mt-4 w-full max-w-sm bg-card p-3">
+              <DecoCollection ids={p.decoIds} />
             </div>
           )}
           {!me && a.status === 'signedIn' && (

@@ -42,3 +42,14 @@ After changing app code: run `npm run android` again, then ▶ Run.
 
 - App id: `io.github.surikenz7.gymlog`. This can't be changed after the first store release.
 - Avast's HTTPS scanning breaks Java downloads from the command line. Android Studio itself is fine.
+
+## Tips (in-app purchases)
+
+The store apps can't link to Stripe for tips: they must use the stores' own purchases (their payment sheets already offer cards, Google Pay / Apple Pay, PayPal…). Until this is set up, the Support row is hidden in the app.
+
+1. **Google Play Console** → Monetize → set up a **payments profile**. Then Products → **In-app products** → create four products with exactly these ids: `tip_1`, `tip_3`, `tip_5`, `tip_10` (€1, €3, €5, €10), and activate them.
+2. Install the purchase plugin and sync:
+   `npm install cordova-plugin-purchase && npx cap sync android`
+   (`src/native/tips.ts` already talks to it; it marks every tip as consumable, so people can tip more than once.)
+3. Upload a build to the **internal testing** track and add yourself as a license tester. Purchases from testers aren't charged.
+4. **iPhone, later**: App Store Connect → sign the *Paid Apps* agreement → create the same four ids as **consumable** in-app purchases.

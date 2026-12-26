@@ -15,6 +15,10 @@
  *   VAPID_PUBLIC   the public key, base64url       (wrangler.toml)
  *   PROJECT_ID     Firebase project id             (wrangler.toml)
  *   APP_URL        where a tapped notification opens
+ *   STRIPE_KEY     restricted Stripe key, Checkout Sessions: read only (wrangler secret put STRIPE_KEY)
+ *
+ * GET /tip?session=cs_… checks a Stripe Checkout session after someone tips on the website, so the app
+ * can give the thank-you decoration. It only answers "paid, how much": no card or personal data.
  */
 
 const enc = new TextEncoder();
@@ -43,6 +47,7 @@ export default {
     const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors(origin), 'Content-Type': 'application/json' } });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/music') return music(url, origin, reply);
+    if (req.method === 'GET' && url.pathname === '/tip') return tip(url, env, reply);
     if (req.method !== 'POST' || url.pathname !== '/chat') return reply({ error: 'not found' }, 404);
 
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
@@ -157,4 +162,15 @@ async function sendPush(env, sub, payload) {
     body: await encrypt(sub, payload),
   });
   return res.status;
+}
+
+/** Was this Stripe Checkout session (a tip from a Payment Link) paid, and how much? */
+async function tip(url, env, reply) {
+  const session = url.searchParams.get('session') ?? '';
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(session)) return reply({ error: 'bad request' }, 400);
+  if (!env.STRIPE_KEY) return reply({ error: 'tips not set up' }, 503);
+  const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${session}`, { headers: { Authorization: `Bearer ${env.STRIPE_KEY}` } });
+  if (!res.ok) return reply({ paid: false }, res.status === 404 ? 404 : 502);
+  const s = await res.json();
+  return reply({ paid: s.payment_status === 'paid', amount: s.amount_total ?? 0, currency: s.currency ?? 'eur' });
 }

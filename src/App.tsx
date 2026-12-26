@@ -25,6 +25,8 @@ import { WorkoutTab } from './screens/WorkoutTab';
 import { t } from './i18n';
 import { useYearBarVisible, YearBar } from './components/YearBits';
 import { HolidayFx } from './components/EventBits';
+import { DecoSheetHost } from './components/DecoSheet';
+import { TipHost } from './components/TipSheet';
 import { useActiveEvent } from './lib/useEvent';
 // screens you open now and then are loaded the first time they're needed
 /*
@@ -272,6 +274,8 @@ export default function App() {
       <CloudSync />
       <SocialSync />
       <StoryHost />
+      <DecoSheetHost />
+      <TipHost />
       <MessageBanner />
       <DialogHost />
       <ToastHost />

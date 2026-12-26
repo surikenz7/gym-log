@@ -5,6 +5,8 @@ import { db } from '../db/db';
 import { Check, Gift, Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/WorkoutFeed';
+import { openDeco } from '../components/DecoSheet';
+import { SupportCard } from '../components/TipSheet';
 import { Header, Page } from '../components/ui';
 import { DECORATIONS, decoById, earnedDecorations, fmtPct, HISTORY_BASED, RANK_DECOS, rarityOf, redeemCode, type Decoration } from '../lib/decorations';
 import { getExercise, typeOf } from '../lib/exercises';
@@ -180,11 +182,12 @@ export function Decorations() {
     toast(`🔓 Unlocked & equipped: ${decoById(id)!.name}`);
   };
 
+  // every card opens the detail sheet: exact steps, your progress, wear / take off
   const tap = (d: Decoration) => {
-    if (!unlocked.has(d.id)) return toast(d.kind === 'code' ? t('Unlock it with a secret code') : d.kind === 'egg' ? `${t('Hint')}: ${t(d.hint ?? '')}` : `${t('Locked')} — ${t(d.how)}`);
     haptic();
-    s.update({ deco: s.deco === d.id ? null : d.id });
+    openDeco(d.id);
   };
+  const [supportHidden, setSupportHidden] = useState(() => localStorage.getItem('gym-log:hide-support') === '1');
 
   const current = s.deco ? decoById(s.deco) : null;
   return (
@@ -223,8 +226,19 @@ export function Decorations() {
           </button>
         </div>
 
+        {!supportHidden && (
+          <div className="mt-3">
+            <SupportCard
+              onDismiss={() => {
+                localStorage.setItem('gym-log:hide-support', '1');
+                setSupportHidden(true);
+              }}
+            />
+          </div>
+        )}
+
         <div className="mt-2 px-1 text-[11px] leading-snug text-muted">
-          Percentages estimate how many lifters ever earn each decoration — they’re not live counts. Rank decorations stay yours even if your rank drops later.
+          Tap a decoration to see exactly how to get it. Percentages estimate how many lifters ever earn each decoration — they’re not live counts. Rank decorations stay yours even if your rank drops later.
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2">

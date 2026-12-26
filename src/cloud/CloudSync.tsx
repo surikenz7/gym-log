@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { db, KV_SETTINGS } from '../db/db';
-import { DECORATIONS } from '../lib/decorations';
+import { DECORATIONS, supporterTier } from '../lib/decorations';
 import { fairness, leagueSummary, questStats } from '../lib/compete';
 import { getExercise, typeOf } from '../lib/exercises';
 import { useAllWorkouts } from '../lib/hooks';
@@ -80,6 +80,8 @@ export function CloudSync() {
       trophies: journey.unlocked.size,
       volume: Math.round(journey.totals.volume),
       decos: (settings.decos ?? []).filter((d) => DECORATIONS.some((x) => x.id === d)).length,
+      decoIds: (settings.decos ?? []).filter((d) => DECORATIONS.some((x) => x.id === d)),
+      supporter: supporterTier(settings.decos ?? []),
       // friend leagues: points are handicapped by bodyweight & sex (the bodyweight itself isn't published)
       ...leagueSummary(workouts ?? [], fairness(bw, settings.sex), typeOf),
       coef: fairness(bw, settings.sex),

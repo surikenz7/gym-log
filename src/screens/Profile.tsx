@@ -7,6 +7,7 @@ import { BarsChart } from '../components/LazyCharts';
 import { compact } from '../lib/units';
 import { RankBadge, TierBar, TierName } from '../components/RankBadge';
 import { Avatar, WorkoutList } from '../components/WorkoutFeed';
+import { DecoCollection } from '../components/DecoSheet';
 import { Header, Page, Sheet, SheetItem } from '../components/ui';
 import { fileToAvatar } from '../lib/avatar';
 import { typeOf } from '../lib/exercises';
@@ -69,6 +70,7 @@ type WeekMetric = 'duration' | 'volume' | 'reps';
 export function Profile() {
   const nav = useNavigate();
   const settings = useQuietSettings();
+  const myDecos = useSettings((s) => s.decos);
   const workouts = useAllWorkouts() ?? [];
   const [metric, setMetric] = useState<WeekMetric>('duration');
   const journey = useJourney();
@@ -143,6 +145,12 @@ export function Profile() {
             </button>
           </div>
         </div>
+
+        {!!myDecos?.length && (
+          <div className="cut mt-4 bg-card p-3">
+            <DecoCollection ids={myDecos} />
+          </div>
+        )}
 
         <div className="mt-4 grid grid-cols-3 divide-x divide-line cut bg-card py-3 text-center">
           <div>

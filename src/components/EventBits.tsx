@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useMemo } from 'react';
 import { t } from '../i18n';
 import { daysLeftIn, type HolidayEvent, type Particles } from '../lib/events';
 import { decoById } from '../lib/decorations';
@@ -72,129 +72,107 @@ export function EventCard() {
 
 /* ---------- falling snow, hearts… ---------- */
 
-interface P {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
-  rot: number;
-  vr: number;
-  a: number;
-  c: string;
-  ph: number;
-  img?: HTMLImageElement;
-}
-const COUNT: Record<Particles, number> = { snow: 36, hearts: 14, confetti: 30, petals: 22, sparks: 26, bats: 10 };
-const COLORS: Record<Particles, string[]> = {
-  snow: ['#ffffff'],
-  hearts: ['#fb7185'],
-  confetti: ['#f59e0b', '#a855f7', '#22d3ee', '#f43f5e', '#84cc16'],
-  petals: ['#fbcfe8', '#fef08a', '#bbf7d0', '#bae6fd'],
-  sparks: ['#fde68a', '#fbbf24'],
-  bats: ['#f97316', '#fb923c'],
-};
+/*
+ * Every particle is a couple of nested elements moved by CSS animations (transform / opacity only),
+ * which the browser runs on its compositor thread: they keep falling smoothly while you scroll or
+ * swipe and take no time from the app itself.
+ */
 
-function spawn(kind: Particles, w: number, h: number, img: Record<string, HTMLImageElement>, anywhere: boolean): P {
-  const c = COLORS[kind][Math.floor(Math.random() * COLORS[kind].length)];
+/** Six-fold snowflake, drawn as one arm repeated six times. Each design looks different. */
+function flakeSvg(arm: string, stroke = 1.6) {
+  const arms = [0, 60, 120, 180, 240, 300].map((r) => `<g transform="rotate(${r})">${arm}</g>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48"><g fill="none" stroke="#fff" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round">${arms}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+const FLAKES = [
+  // dendrite: long arm with two pairs of side branches
+  flakeSvg('<path d="M0 0V-21M0 -8l-5 -5M0 -8l5 -5M0 -14l-4 -4M0 -14l4 -4"/>'),
+  // star plate: short arm ending in a little diamond
+  flakeSvg('<path d="M0 0V-13M0 -13l-4 -4 4 -4 4 4z"/>', 1.4),
+  // fern: many small branches
+  flakeSvg('<path d="M0 0V-21M0 -6l-3 -3M0 -6l3 -3M0 -10l-3.5 -3.5M0 -10l3.5 -3.5M0 -14l-3 -3M0 -14l3 -3M0 -18l-2 -2M0 -18l2 -2"/>', 1.2),
+  // hexagon plate with spikes
+  flakeSvg('<path d="M0 -9L7.8 -4.5M0 -9V-20M0 -16l-3 -2.5M0 -16l3 -2.5"/>', 1.5),
+  // simple six-point star with dots
+  flakeSvg('<path d="M0 0V-19"/><circle cx="0" cy="-12" r="2"/>', 1.8),
+  // needle cross: thin arms with a fork at the tip
+  flakeSvg('<path d="M0 0V-20M0 -20l-3 3M0 -20l3 3M-3 -10h6"/>', 1.3),
+];
+
+type Bit = { left: number; size: number; dur: number; delay: number; sway: number; swayDur: number; spin: number; op: number; look: string; img?: string };
+const COUNT: Record<Particles, number> = { snow: 32, hearts: 14, confetti: 28, petals: 20, sparks: 22, bats: 14 };
+const CONFETTI = ['#f59e0b', '#a855f7', '#22d3ee', '#f43f5e', '#84cc16', '#fde047'];
+const PETALS = ['#fbcfe8', '#fef08a', '#bbf7d0', '#bae6fd'];
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+
+function makeBits(kind: Particles): Bit[] {
+  return Array.from({ length: COUNT[kind] }, () => {
+    const size = kind === 'snow' ? rnd(8, 22) : kind === 'hearts' ? rnd(12, 24) : kind === 'bats' ? rnd(6, 26) : kind === 'sparks' ? rnd(3, 7) : rnd(6, 12);
+    // small ones fall slower and are fainter: they look further away
+    const depth = kind === 'snow' ? (size - 8) / 14 : Math.random();
+    const dur = kind === 'sparks' ? rnd(9, 16) : rnd(11, 20) - depth * 4;
+    const b: Bit = {
+      left: rnd(-2, 98),
+      size,
+      dur,
+      delay: -rnd(0, dur), // negative: already mid-fall when the layer appears
+      sway: rnd(8, 28) * (Math.random() < 0.5 ? -1 : 1),
+      swayDur: rnd(3, 6),
+      spin: rnd(6, 16) * (Math.random() < 0.5 ? -1 : 1),
+      op: kind === 'snow' ? 0.35 + depth * 0.5 : rnd(0.55, 0.9),
+      look: '',
+    };
+    if (kind === 'snow') b.look = pick(FLAKES);
+    else if (kind === 'confetti') b.look = pick(CONFETTI);
+    else if (kind === 'petals') b.look = pick(PETALS);
+    else if (kind === 'hearts') b.img = decoSrc('heart');
+    else if (kind === 'bats') {
+      if (size > 14) b.img = decoSrc('bat');
+      else b.look = pick(['#f97316', '#fb923c', '#c2410c']);
+    }
+    return b;
+  });
+}
+
+function Bit({ b, kind }: { b: Bit; kind: Particles }) {
   const rising = kind === 'sparks';
-  const p: P = {
-    x: Math.random() * w,
-    y: anywhere ? Math.random() * h : rising ? h + 10 : -20,
-    vx: (Math.random() - 0.5) * 0.3,
-    vy: rising ? -(0.25 + Math.random() * 0.45) : 0.35 + Math.random() * 0.8,
-    r: 1.2 + Math.random() * 2.2,
-    rot: Math.random() * Math.PI * 2,
-    vr: (Math.random() - 0.5) * 0.08,
-    a: 0.3 + Math.random() * 0.4,
-    c,
-    ph: Math.random() * Math.PI * 2,
+  const inner: React.CSSProperties = {
+    width: b.size,
+    height: kind === 'confetti' ? b.size * 0.45 : kind === 'petals' ? b.size * 0.7 : b.size,
+    opacity: b.op,
+    ['--spin' as string]: `${b.spin * 30}deg`,
+    animationDuration: `${b.swayDur}s, ${Math.abs(b.spin)}s`,
   };
-  if (kind === 'hearts') Object.assign(p, { img: img.heart, r: 7 + Math.random() * 6, vy: 0.3 + Math.random() * 0.4 });
-  if (kind === 'bats' && Math.random() < 0.45) Object.assign(p, { img: img.bat, r: 9 + Math.random() * 7, vy: 0.15 + Math.random() * 0.3, vx: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.5) });
-  if (kind === 'confetti') p.vy = 0.6 + Math.random() * 0.9;
-  return p;
+  let look: React.ReactNode = null;
+  if (b.img) look = <img src={b.img} alt="" draggable={false} className="h-full w-full" />;
+  else if (kind === 'snow') inner.backgroundImage = b.look;
+  else if (kind === 'sparks') inner.background = 'radial-gradient(circle, #fff7c2, #fbbf24 45%, transparent 70%)';
+  else inner.background = b.look;
+  return (
+    <span
+      className={`fx-fall ${rising ? 'fx-rise' : ''}`}
+      style={{ left: `${b.left}%`, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, ['--sway' as string]: `${b.sway}px` }}
+    >
+      <span className={`fx-bit ${kind === 'confetti' ? 'fx-flip' : ''} ${kind === 'petals' || kind === 'confetti' ? 'rounded-[40%]' : kind === 'bats' && !b.img ? 'rounded-full' : ''}`} style={inner}>
+        {look}
+      </span>
+    </span>
+  );
 }
 
 /**
- * A light particle layer while an event runs (one canvas, a few dozen shapes at 30 fps). It stops
- * while the page scrolls or the tabs swipe, when the app is in the background, and with Reduce motion.
+ * The event's particle layer (snow, hearts, confetti…). Off with Reduce motion or the
+ * Appearance → Holiday effects switch (App.tsx decides whether to mount it).
  */
 export function HolidayFx({ ev }: { ev: HolidayEvent }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const cv = ref.current!;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
-    const kind = ev.particles;
-    const img: Record<string, HTMLImageElement> = {};
-    for (const n of ['heart', 'bat']) {
-      img[n] = new Image();
-      img[n].src = decoSrc(n);
-    }
-    let w = 0, h = 0;
-    const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      cv.width = w * dpr;
-      cv.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    window.addEventListener('resize', resize);
-    const ps = Array.from({ length: COUNT[kind] }, () => spawn(kind, w, h, img, true));
-    let raf = 0, last = 0, t = 0;
-    const root = document.documentElement;
-    const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      if (now - last < 33 || document.hidden || root.classList.contains('is-moving')) return;
-      const step = Math.min(3, (now - last) / 16.7);
-      last = now;
-      t += 0.016 * step;
-      ctx.clearRect(0, 0, w, h);
-      for (let i = 0; i < ps.length; i++) {
-        const p = ps[i];
-        p.x += (p.vx + Math.sin(t * 1.3 + p.ph) * 0.25) * step;
-        p.y += p.vy * step;
-        p.rot += p.vr * step;
-        if (p.y > h + 24 || p.y < -30 || p.x < -30 || p.x > w + 30) {
-          ps[i] = spawn(kind, w, h, img, false);
-          continue;
-        }
-        ctx.globalAlpha = kind === 'sparks' ? p.a * (0.55 + 0.45 * Math.sin(t * 3 + p.ph)) : p.a;
-        if (p.img?.complete && p.img.naturalWidth) {
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(Math.sin(t + p.ph) * 0.3);
-          ctx.drawImage(p.img, -p.r, -p.r, p.r * 2, p.r * 2);
-          ctx.restore();
-        } else if (kind === 'confetti' || kind === 'petals') {
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.fillStyle = p.c;
-          if (kind === 'confetti') ctx.fillRect(-p.r, -p.r * 2, p.r * 2, p.r * 4 * Math.abs(Math.cos(p.rot * 2)) + 1);
-          else {
-            ctx.beginPath();
-            ctx.ellipse(0, 0, p.r * 1.6, p.r, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        } else {
-          ctx.fillStyle = p.c;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.globalAlpha = 1;
-    };
-    raf = requestAnimationFrame(frame);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
-    };
-  }, [ev.key, ev.particles]);
-  return <canvas ref={ref} className="pointer-events-none fixed inset-0 z-[15] h-full w-full" aria-hidden />;
+  const bits = useMemo(() => makeBits(ev.particles), [ev.key, ev.particles]);
+  return (
+    <div className="holiday-fx pointer-events-none fixed inset-0 z-[15] overflow-hidden" aria-hidden>
+      {bits.map((b, i) => (
+        <Bit key={i} b={b} kind={ev.particles} />
+      ))}
+    </div>
+  );
 }

@@ -12,6 +12,7 @@ import { unlockAudio } from './lib/sound';
 import { startOrientationLock } from './lib/orientation';
 import { IS_NATIVE } from './lib/platform';
 import { setPreviewEvent } from './lib/events';
+import { rememberTipSession } from './lib/tips';
 // every subset (latin-ext for Czech/Polish…, cyrillic for Ukrainian) — each is only downloaded when a page needs it
 import '@fontsource/oswald/500.css';
 import '@fontsource/oswald/600.css';
@@ -67,6 +68,12 @@ Promise.all([loadSettings(), loadActiveWorkout(), useLibrary.getState().reload()
   const ev = new URLSearchParams(location.search).get('event');
   if (ev) {
     setPreviewEvent(ev);
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+  // back from a Stripe tip: ?tip={CHECKOUT_SESSION_ID} (checked by TipHost once the app is up)
+  const tip = new URLSearchParams(location.search).get('tip');
+  if (tip) {
+    rememberTipSession(tip);
     history.replaceState(null, '', location.pathname + location.hash);
   }
   if (theme && theme in THEMES) {

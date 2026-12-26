@@ -30,6 +30,10 @@ export interface PublicProfile {
   trophies?: number;
   volume?: number;
   decos?: number;
+  /** decorations owned, shown as a collection on the profile */
+  decoIds?: string[];
+  /** tipped the app: 1 supporter, 2 golden, 3 legend */
+  supporter?: number;
   following?: string[];
   private?: boolean;
   updatedAt?: number;

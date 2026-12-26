@@ -189,3 +189,23 @@ Tip: open the console once a day, or bookmark the `reports` collection on your p
 Replace `[YOUR NAME]` and `[CONTACT EMAIL]` in all three before submitting to the stores. These URLs are what you
 enter in App Store Connect (Privacy Policy URL) and Play Console (Privacy policy, Delete account URL).
 
+
+## 9. Tips (optional): "Support the app"
+
+Tipping is optional and gives a thank-you decoration: any tip → **Supporter**, €5+ → **Golden Supporter**, €10 → **Legend Supporter**. Until the steps below are done, the Support row simply stays hidden.
+
+**Website: Stripe** (Apple Pay, Google Pay, cards, Link and local methods)
+1. Create a Stripe account at stripe.com (an individual / sole trader account is fine) and finish the verification.
+2. Products → create four one-time prices: **€1 Coffee**, **€3 Protein shake**, **€5 Gym day**, **€10 Legend**.
+3. For each one: Payment Links → New → choose the price → *After payment* → **Don't show confirmation page, redirect to your website**:
+   `https://surikenz7.github.io/gym-log/?tip={CHECKOUT_SESSION_ID}`
+   (type `{CHECKOUT_SESSION_ID}` exactly like that; Stripe fills it in).
+4. Paste the four link URLs (`https://buy.stripe.com/…`) into `STRIPE_LINKS` in `src/lib/tips.ts`. They're public, that's fine.
+5. Developers → API keys → **Create restricted key** → give it only *Checkout Sessions: Read*. Then in `push-worker/`:
+   `npx wrangler secret put STRIPE_KEY` (paste the `rk_live_…` key) and `npx wrangler deploy`.
+   Never put this key in the app or in git.
+6. Try it first in Stripe **test mode** (test links + an `rk_test_…` key, card 4242 4242 4242 4242), then switch to live.
+
+**Store apps**: Apple and Google don't allow outside payment links for tips, so the app uses their in-app purchases instead (see MOBILE.md → Tips). The Stripe links are never shown in the store apps.
+
+**Taxes**: tips are income. In Czechia, check with an accountant whether you need a trade licence (živnostenský list) and how to declare it. This is a heads-up, not tax advice.

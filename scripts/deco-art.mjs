@@ -95,6 +95,11 @@ const ART = {
   fireworks: 'Fireworks',
   champagne: 'Bottle with popping cork',
   cheers: 'Clinking glasses',
+  // tip jar
+  coffee: 'Hot beverage',
+  shake: 'Cup with straw',
+  heart_grow: 'Growing heart',
+  heart_ribbon: 'Heart with ribbon',
 };
 
 const fileOf = (folder) => {

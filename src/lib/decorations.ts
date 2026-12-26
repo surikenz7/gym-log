@@ -1,8 +1,8 @@
 import type { Workout } from '../types';
 import { levelFromXp, type Journey } from './progress';
-import { tierIndex } from './ranks';
+import { tierIndex, TIERS } from './ranks';
 
-export type DecoKind = 'achievement' | 'rank' | 'egg' | 'code' | 'event';
+export type DecoKind = 'achievement' | 'rank' | 'egg' | 'code' | 'event' | 'support';
 
 export interface Decoration {
   id: string;
@@ -67,6 +67,10 @@ export const DECORATIONS: Decoration[] = [
   { id: 'ev_easter', name: 'Easter Bunny', kind: 'event', how: 'Easter event: finish all 3 challenges', pct: 5 },
   { id: 'ev_summer', name: 'Summer Sun', kind: 'event', how: 'Summer event (21 Jun – 5 Jul): finish all 3 challenges', pct: 4 },
   { id: 'ev_halloween', name: 'Haunted', kind: 'event', how: 'Halloween event (25 Oct – 1 Nov): finish all 3 challenges', pct: 4 },
+  // a thank-you for tipping the app (Settings → Support the app)
+  { id: 'sup_1', name: 'Supporter', kind: 'support', how: 'Send any tip to support the app', pct: 2 },
+  { id: 'sup_2', name: 'Golden Supporter', kind: 'support', how: 'Send a tip of €5 or more', pct: 0.8 },
+  { id: 'sup_3', name: 'Legend Supporter', kind: 'support', how: 'Send the €10 Legend tip', pct: 0.3 },
   { id: 'halo', name: 'Halo', kind: 'egg', how: 'Start a workout before 6:00', hint: 'The early bird gets the gains', pct: 18 },
   { id: 'horns', name: 'Devil Horns', kind: 'egg', how: 'Start a workout after 22:00', hint: 'Some lift when others sleep', pct: 22 },
   { id: 'santa', name: 'Santa Hat', kind: 'egg', how: 'Train between 24 and 26 December', hint: 'Ho ho ho…', pct: 9 },
@@ -205,4 +209,129 @@ export async function redeemCode(input: string): Promise<string | null> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
   const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
   return CODES[hex] ?? null;
+}
+
+/** Supporter level from owned decorations: 0 none, 1 supporter, 2 golden, 3 legend. */
+export function supporterTier(owned: string[]): number {
+  return owned.includes('sup_3') ? 3 : owned.includes('sup_2') ? 2 : owned.includes('sup_1') ? 1 : 0;
+}
+
+/*
+ * Exact how-to for the decoration detail sheet (the short `how` is the card text). Secret ones keep
+ * their exact requirement in `how`, shown behind "Reveal how".
+ */
+/** One paragraph of steps: plain English text, or a text with {placeholders} and its values. */
+export type Step = string | [string, Record<string, string | number>];
+const W = (n: number): Step[] => [['Finish {n} workouts (any kind, any length). The big button in the middle of the tab bar starts one.', { n }]];
+const STREAK = (n: number): Step[] => [['Do at least one workout every calendar week (Monday–Sunday) for {n} weeks in a row. Missing a whole week starts the count again.', { n }]];
+const RANK = (tier: string): Step[] => [['Raise your overall rank to {tier}.', { tier }], 'It’s the average of your ranked muscle groups (Profile → Ranks), so log heavy sets on lifts for every body part.'];
+const YC = (goal: string): Step[] => ['Join the push-up year (Home → Push-up year card), then hit each day’s target: day N of the year is N push-ups. Push-ups in logged workouts count automatically.', goal];
+const EVENT: Step[] = ['While the event runs, its card appears on Home and in Compete. Finish all 3 of its challenges before the event ends.'];
+export const DECO_STEPS: Record<string, Step | Step[]> = {
+  iron_ring: 'Start any workout with the big button in the tab bar, log at least one set and tap Finish.',
+  tag: 'Settings → Profile → type your name.',
+  spark: 'Beat your best weight or reps on any exercise. The app marks a personal record automatically when you finish the workout.',
+  hearts: W(5),
+  bubble: 'Profile → tap your picture → choose a photo.',
+  blueprint: 'Routines tab → New routine → add exercises → Save.',
+  sun: 'Finish a workout on a Saturday or a Sunday.',
+  tape: 'Profile → Measures → add your bodyweight or any other measurement.',
+  ranked: 'Settings → Sex, age & bodyweight → fill it in and tap Save.',
+  clouds: 'Settings → Account → create an account with your email.',
+  squad: 'Compete → Social → search a friend’s nickname → Follow.',
+  plane: 'Routines → open one of your routines → Share → send the link to someone.',
+  sweatband: W(10),
+  stars: [['Set {n} personal records in total (any exercises).', { n: 10 }]],
+  cap: W(25),
+  headphones: STREAK(4),
+  laurel: W(50),
+  plates: [['Lift {n} kg in total: weight × reps of every working set you’ve ever logged, added up.', { n: '100,000' }]],
+  crown: RANK('Gold'),
+  lightning: [['Set {n} personal records in total (any exercises).', { n: 50 }]],
+  viking: W(100),
+  flames: STREAK(12),
+  overhead: 'Your best bench press + squat + deadlift (estimated one-rep maxes from your logged sets) add up to 454 kg (1,000 lb).',
+  diamond: RANK('Diamond'),
+  sunburst: 'Reach level 50. XP comes from workouts, personal records, challenges, quests and battles.',
+  gold_1m: [['Lift {n} kg in total: weight × reps of every working set you’ve ever logged, added up.', { n: '1,000,000' }]],
+  belt: RANK('Master'),
+  year_ring: STREAK(52),
+  pillars: W(500),
+  aura: RANK('Colossus'),
+  olympus: RANK('Apex'),
+  quest: 'Compete → Monthly challenge → reach its goal before the month ends.',
+  duo: 'Compete → start a Friends Quest with a friend and reach the goal together that week.',
+  podium: 'Compete → Friends league → finish a month in the top 3 (follow at least two friends).',
+  champion: 'Compete → Friends league → finish a month in 1st place.',
+  yc_jan: YC('Complete every day from 1 to 31 January.'),
+  yc_100: YC('Complete 100 days in total.'),
+  yc_200: YC('Complete 200 days in total.'),
+  yc_year: YC('Complete every single day of the year.'),
+  ev_christmas: EVENT,
+  ev_newyear: EVENT,
+  ev_valentine: EVENT,
+  ev_easter: EVENT,
+  ev_summer: EVENT,
+  ev_halloween: EVENT,
+  sup_1: 'Settings → Support the app → send any tip. Thank you!',
+  sup_2: 'Settings → Support the app → send the €5 or €10 tip.',
+  sup_3: 'Settings → Support the app → send the €10 Legend tip.',
+};
+
+/** The steps as paragraphs, each translated (tier names are translated too). */
+export function decoSteps(id: string, tr: (s: string, v?: Record<string, string | number>) => string): string[] {
+  const v = DECO_STEPS[id];
+  if (!v) return [];
+  const list: Step[] = typeof v === 'string' || (Array.isArray(v) && typeof v[1] === 'object' && !Array.isArray(v[1]) && typeof v[0] === 'string') ? [v as Step] : (v as Step[]);
+  return list.map((p) => (typeof p === 'string' ? tr(p) : tr(p[0], Object.fromEntries(Object.entries(p[1]).map(([k, x]) => [k, typeof x === 'string' && k === 'tier' ? tr(x) : x])))));
+}
+
+/** Where "Go there" in the detail sheet leads ('tip' opens the tip sheet). */
+export function decoRoute(id: string): string | null {
+  if (['tag', 'ranked', 'clouds', 'glitch'].includes(id)) return '/settings';
+  if (id === 'bubble') return '/profile';
+  if (id === 'tape') return '/measures';
+  if (id === 'squad') return '/social';
+  if (['blueprint', 'plane'].includes(id)) return '/workout';
+  if (id in RANK_DECOS) return '/ranks';
+  if (['quest', 'duo', 'podium', 'champion'].includes(id)) return '/compete';
+  if (id.startsWith('yc_')) return '/year';
+  if (id.startsWith('sup_')) return 'tip';
+  if (id.startsWith('ev_')) return '/';
+  return null;
+}
+
+export interface DecoProgressCtx {
+  totals?: { workouts: number; prs: number; streak: number; volume: number; big3: number } | null;
+  level?: number;
+  overall?: number | null;
+  ycDays?: number;
+  ycYearDays?: number;
+  /** finished challenges of the running event, if it's this decoration's event */
+  event?: { id: string; done: number; of: number } | null;
+}
+export interface DecoProgress {
+  value: number;
+  goal: number;
+  unit: 'workouts' | 'PRs' | 'weeks' | 'kg' | 'level' | 'pts' | 'days' | 'challenges';
+}
+
+/** How far you are towards a decoration, when it can be measured. */
+export function decoProgress(id: string, c: DecoProgressCtx): DecoProgress | null {
+  const t = c.totals;
+  const W: Record<string, number> = { iron_ring: 1, hearts: 5, sweatband: 10, cap: 25, laurel: 50, viking: 100, pillars: 500 };
+  const P: Record<string, number> = { spark: 1, stars: 10, lightning: 50 };
+  const S: Record<string, number> = { headphones: 4, flames: 12, year_ring: 52 };
+  if (t && id in W) return { value: t.workouts, goal: W[id], unit: 'workouts' };
+  if (t && id in P) return { value: t.prs, goal: P[id], unit: 'PRs' };
+  if (t && id in S) return { value: t.streak, goal: S[id], unit: 'weeks' };
+  if (t && id === 'plates') return { value: Math.round(t.volume), goal: 100_000, unit: 'kg' };
+  if (t && id === 'gold_1m') return { value: Math.round(t.volume), goal: 1_000_000, unit: 'kg' };
+  if (t && id === 'overhead') return { value: Math.round(t.big3), goal: 454, unit: 'kg' };
+  if (id === 'sunburst' && c.level != null) return { value: c.level, goal: 50, unit: 'level' };
+  if (id in RANK_DECOS && c.overall != null) return { value: Math.round(c.overall), goal: TIERS[RANK_DECOS[id]].min, unit: 'pts' };
+  if (id === 'yc_100' || id === 'yc_200') return { value: c.ycDays ?? 0, goal: id === 'yc_100' ? 100 : 200, unit: 'days' };
+  if (id === 'yc_year' && c.ycYearDays) return { value: c.ycDays ?? 0, goal: c.ycYearDays, unit: 'days' };
+  if (id.startsWith('ev_') && c.event && `ev_${c.event.id}` === id) return { value: c.event.done, goal: c.event.of, unit: 'challenges' };
+  return null;
 }

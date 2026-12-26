@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { SupportCard } from '../components/TipSheet';
 import { Bell, Check, ChevronRight, ExternalLink, FileText, Languages, Paintbrush, Smartphone, Sparkles, Download, ImageDown, Shield, Trash2, Upload } from 'lucide-react';
 import { PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -408,6 +409,8 @@ export function Settings() {
             }}
           />
         </Section>
+
+        <SupportCard />
 
         <Section title={t('Legal')}>
           {[

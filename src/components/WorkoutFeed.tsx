@@ -101,7 +101,7 @@ export function WorkoutCard({ w, prs, index = 0, friend, onOpen, author, footer 
             openStory((author?.uid ?? myUid)!);
           }}
         >
-          {author ? <Avatar size={44} src={author.avatar ?? null} initial={author.nick} deco={ring ? null : (author.deco ?? null)} story={ring} /> : <Avatar size={44} story={ring} deco={ring ? null : undefined} />}
+          {author ? <Avatar size={44} src={author.avatar ?? null} initial={author.nick} deco={author.deco ?? null} story={ring} /> : <Avatar size={44} story={ring} />}
         </span>
         <div className="min-w-0">
           <div className="truncate text-base font-bold normal-case">{author ? '@' + author.nick : myNick ? '@' + myNick : settings.name || t('You')}</div>

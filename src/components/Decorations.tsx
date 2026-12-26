@@ -115,6 +115,15 @@ export const DECO_3D: Record<string, DecoSpec> = {
   glitch: { ring: ['#22d3ee', '#d946ef'], items: [{ src: 'alien', a: 140, s: 0.42, anim: 'sway' }] },
   chain: { items: [{ src: 'chains', a: 150, r: 1.0, s: 0.4, rot: -25 }, { src: 'biceps', a: -135, s: 0.36, flip: true }] },
   clover: { items: [{ src: 'clover', a: 140, s: 0.42, anim: 'sway' }, { src: 'sparkles', a: -140, s: 0.2, anim: 'pulse' }] },
+  // thank-you for tipping (Settings → Support the app)
+  sup_1: { ring: ['#fbcfe8', '#db2777'], glow: '#f472b6', items: [{ src: 'heart_grow', a: 40, s: 0.4, anim: 'pulse' }, { src: 'coffee', a: -140, s: 0.36 }] },
+  sup_2: { ring: GOLD, glow: '#fbbf24', items: [{ src: 'heart_ribbon', a: 35, s: 0.42, anim: 'float' }, { src: 'shake', a: -140, s: 0.36 }, { src: 'sparkles', a: 150, s: 0.22, anim: 'pulse' }] },
+  sup_3: {
+    ring: ['#fff7ed', '#e11d48'],
+    glow: '#fb7185',
+    items: [{ src: 'crown', a: -12, r: 0.98, s: 0.5, rot: -12, anim: 'float' }, { src: 'heart_sparkle', a: 135, s: 0.38, anim: 'pulse' }, { src: 'heart_grow', a: -135, s: 0.32, anim: 'pulse', d: 0.6 }],
+    orbit: { dur: 16, items: [{ src: 'sparkles', a: 90, s: 0.2 }, { src: 'sparkles', a: 270, s: 0.16 }] },
+  },
   // limited holiday-event decorations
   ev_christmas: { ring: ['#86efac', '#b91c1c'], items: [{ src: 'snowman', a: 140, s: 0.44 }, { src: 'gift', a: -140, s: 0.34, anim: 'sway' }, { src: 'bell', a: 30, s: 0.26, anim: 'sway' }], orbit: { dur: 22, items: [{ src: 'snowflake', a: 0, s: 0.2 }, { src: 'snowflake', a: 180, s: 0.16 }] } },
   ev_newyear: { ring: ['#fde68a', '#7c3aed'], glow: '#f59e0b', items: [{ src: 'fireworks', a: 35, s: 0.42, anim: 'pulse' }, { src: 'champagne', a: -140, s: 0.4, rot: -15 }, { src: 'sparkles', a: 150, s: 0.22, anim: 'pulse', d: 0.6 }] },
